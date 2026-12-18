@@ -1,0 +1,359 @@
+(() => {
+const $ = (s, el = document) => el.querySelector(s);
+const view = $('#view');
+const byId = Object.fromEntries(P.map(p => [p.id, p]));
+const catById = Object.fromEntries(CATS.map(c => [c.id, c]));
+const rs = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const GIFT_AT = 799, COUPON = 'SITARA5';
+
+// ---------- state (kept in this browser only) ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('sf_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('sf_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+let cart = store.get('cart', []).filter(l => byId[l.id] && byId[l.id].sizes[l.s]);
+let coupon = store.get('coupon', '');
+const save = () => { store.set('cart', cart); store.set('coupon', coupon); badges(); };
+const unit = l => byId[l.id].sizes[l.s][1];
+const count = () => cart.reduce((a, l) => a + l.q, 0);
+const subtotal = () => cart.reduce((a, l) => a + unit(l) * l.q, 0);
+function add(id, s, q = 1) {
+  const l = cart.find(x => x.id === id && x.s === s);
+  if (l) l.q = Math.min(l.q + q, 50); else cart.push({ id, s, q });
+  save();
+  const p = byId[id];
+  toast(`Added ${esc(p.name)} (${esc(p.sizes[s][0])})`, '#/cart', 'View cart');
+}
+function badges() {
+  const n = count();
+  ['#cartBadge', '#tabBadge'].forEach(s => { const b = $(s); b.hidden = !n; b.textContent = n; });
+}
+
+// ---------- UI helpers ----------
+let toastT;
+function toast(msg, href, label) {
+  const t = $('#toast');
+  t.innerHTML = `<span>${msg}</span>${href ? `<a href="${href}">${label}</a>` : ''}`;
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200);
+}
+const stars = r => r ? `★ ${r.toFixed(1)}` : 'New';
+const tagCls = p => p.cat === 'nonveg' ? 'tag nv' : 'tag';
+function card(p) {
+  const s0 = p.sizes[0];
+  return `<div class="card"><a href="#/p/${p.id}"><img src="${p.img}" alt="${esc(p.name)}" loading="lazy">
+  <div class="body"><p class="${tagCls(p)}">${esc(p.tags.slice(0, 2).join(' · '))}</p><p class="name">${esc(p.name)}</p>
+  <p class="rate">${p.n ? `${stars(p.r)} · ${p.n} reviews` : 'New'}</p>
+  <p class="price">${p.sizes.length > 1 ? '<span>From </span>' : ''}${rs(s0[1])} <span>· ${esc(s0[0])}</span></p></div></a>
+  <button class="btn dark sm" data-add="${p.id}" aria-label="Add ${esc(p.name)} ${esc(s0[0])} to cart">Add ${esc(s0[0])}</button></div>`;
+}
+const footer = () => `<footer>
+  <div class="field"><p style="font-weight:600;color:#fff">Get offers by email</p>
+  <form class="two" data-form="news" style="gap:8px"><label for="nl" hidden>Email</label><input id="nl" class="in" type="email" placeholder="Your email" required style="flex:3"><button class="btn" style="background:var(--tur);color:var(--ink);flex:1;height:46px">Join</button></form></div>
+  <div class="links"><a href="#/page/about">About us</a><a href="#/page/faq">FAQs</a><a href="#/page/shipping">Shipping &amp; returns</a><a href="#/page/track">Track order</a><a href="#/page/bulk">Bulk orders</a><a href="#/page/contact">Contact</a></div>
+  <p style="line-height:1.6">wecare@sitarafoods.com · +91 79818 82581<br>Hyderabad, Telangana<br>FSSAI Lic. No. [LICENCE NO.]</p></footer>`;
+
+// ---------- views ----------
+const V = {};
+V.home = () => `
+<section class="sec hero"><img src="images/hero.jpg" alt="Avakaya pickle, putharekulu and kura karam podi">
+<p class="eyebrow">Made in small batches · Hyderabad</p><h1 style="font-size:36px">Pack the taste of home.</h1>
+<p class="lead">Homemade Andhra pickles, podis, sweets and snacks. No preservatives, no added colours.</p>
+<div class="two"><a class="btn" href="#/c/veg">Shop pickles</a><a class="btn ghost" href="#/c/combos">Combos &amp; gifts</a></div></section>
+<div class="stats"><div><b>★ 4.9</b><span>average rating</span></div><div><b>2 lakh+</b><span>happy families</span></div><div><b>106+</b><span>countries shipped</span></div><div><b>Free</b><span>shipping in India</span></div></div>
+<section class="sec"><div class="row"><h2 class="h2">Shop by category</h2><a href="#/categories" class="small">All</a></div>
+<div class="cats">${CATS.map(c => `<a href="#/c/${c.id}"><img src="${c.img}" alt="">${esc(c.name)}</a>`).join('')}</div></section>
+<section class="sec"><div class="row"><h2 class="h2">Bestsellers</h2><a href="#/c/veg" class="small">See all</a></div>
+<div class="grid">${P.filter(p => p.best).map(card).join('')}</div></section>
+<section class="band"><p class="eyebrow">Living abroad?</p><h2 style="font-size:26px">We ship home food to 106+ countries.</h2>
+<ul><li>✓ Packed for long journeys</li><li>✓ Delivery in 4–9 business days</li><li>✓ Flying out? Order 7 days before you travel</li></ul>
+<a class="btn light" href="#/page/abroad">How shipping abroad works</a></section>
+<section class="sec"><div class="row"><h2 class="h2">New: millet dosa mixes</h2><a href="#/c/mixes" class="small">See all</a></div></section>
+<div class="rail">${P.filter(p => p.cat === 'mixes').map(card).join('')}</div>
+<section class="story"><p class="eyebrow">Our kitchens</p><h2 style="font-size:24px">Made by women in village kitchens</h2>
+<p style="font-size:15px;line-height:1.55;color:var(--body)">Every jar is made in small batches by rural women's teams, with ingredients bought from local farmers at fair prices.</p>
+<a href="#/page/about" style="font-weight:600;font-size:14px">Read our story →</a></section>
+<section class="sec"><div class="row"><h2 class="h2">What families say</h2><span class="small muted">Swipe →</span></div></section>
+<div class="rail">${REVIEWS.map(r => `<div class="quote"><p class="stars" aria-label="5 stars">★★★★★</p><p style="font-size:14px;line-height:1.5">“${esc(r.q)}”</p><p style="font-size:13px;font-weight:600">${esc(r.who)} <span class="muted" style="font-weight:400">· ${esc(r.where)}</span></p></div>`).join('')}</div>
+<section class="dashed"><h2 style="font-size:20px">Bulk, wholesale or events?</h2><p style="font-size:14px;line-height:1.5;color:#5A4A3F">Weddings, corporate gifting and stores. Tell us what you need and we'll get back with a quote.</p><a class="btn dark" href="#/page/bulk">Request a bulk quote</a></section>
+${footer()}`;
+
+V.categories = () => `<section class="sec"><h1 style="font-size:30px">Shop</h1></section>
+<div style="padding:0 16px;display:flex;flex-direction:column;gap:10px">${CATS.map(c => `<a href="#/c/${c.id}" class="box" style="flex-direction:row;align-items:center;text-decoration:none;color:inherit;gap:14px">
+<img src="${c.img}" alt="" style="width:64px;height:64px;border-radius:32px;object-fit:cover"><div style="flex:1"><p style="font-weight:700;font-size:16px">${esc(c.name)}</p><p class="small muted" style="margin-top:2px">${esc(c.blurb)}</p></div><span aria-hidden="true" class="muted">›</span></a>`).join('')}</div>${footer()}`;
+
+V.cat = (id, q) => {
+  const c = catById[id]; if (!c) return V.notfound();
+  const sort = q.get('sort') || 'pop', f = q.get('f') || 'all';
+  let list = P.filter(p => p.cat === id);
+  const filters = [['all', 'All']];
+  if (list.some(p => p.sizes[0][1] < 200)) filters.push(['u200', 'Under ₹200']);
+  if (list.some(p => p.sizes[0][0] === T)) filters.push(['trial', 'Trial packs']);
+  if (list.some(p => p.n >= 250)) filters.push(['top', 'Most reviewed']);
+  if (f === 'u200') list = list.filter(p => p.sizes[0][1] < 200);
+  if (f === 'trial') list = list.filter(p => p.sizes[0][0] === T);
+  if (f === 'top') list = list.filter(p => p.n >= 250);
+  const s = { pop: (a, b) => b.n - a.n, low: (a, b) => a.sizes[0][1] - b.sizes[0][1], high: (a, b) => b.sizes[0][1] - a.sizes[0][1], rate: (a, b) => b.r - a.r }[sort] || (() => 0);
+  list = list.slice().sort(s);
+  const link = (k, v) => { const p = new URLSearchParams(q); p.set(k, v); return `#/c/${id}?${p}`; };
+  return `<p class="crumb"><a href="#/">Home</a> › <a href="#/categories">Shop</a> › ${esc(c.name)}</p>
+  <section class="sec" style="padding-top:8px"><h1 style="font-size:30px">${esc(c.name)}</h1><p class="muted" style="font-size:14px;margin-top:-6px">${esc(c.blurb)}</p></section>
+  <div class="toolbar" style="margin-top:12px">${CATS.map(x => `<a class="chip${x.id === id ? ' on' : ''}" href="#/c/${x.id}">${esc(x.name)}</a>`).join('')}</div>
+  <div style="padding:14px 16px 0;display:flex;align-items:center;justify-content:space-between;gap:8px">
+  <p class="small muted">${list.length} product${list.length === 1 ? '' : 's'}</p>
+  <label class="small" style="display:flex;align-items:center;gap:6px">Sort <select class="chip" data-sort="${id}">${[['pop', 'Popular'], ['rate', 'Top rated'], ['low', 'Price: low to high'], ['high', 'Price: high to low']].map(([k, v]) => `<option value="${k}"${k === sort ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+  ${filters.length > 1 ? `<div class="toolbar" style="margin-top:10px">${filters.map(([k, v]) => `<a class="chip${k === f ? ' on' : ''}" href="${link('f', k)}">${v}</a>`).join('')}</div>` : ''}
+  <section class="sec" style="padding-top:14px">${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty"><p>No products match this filter.</p><a class="btn ghost sm" href="#/c/${id}">Clear filter</a></div>`}</section>${footer()}`;
+};
+
+let sel = {};
+V.product = id => {
+  const p = byId[id]; if (!p) return V.notfound();
+  const c = catById[p.cat];
+  if (!sel[id]) sel[id] = { s: Math.min(1, p.sizes.length - 1), q: 1 };
+  const st = sel[id], size = p.sizes[st.s];
+  const pillCls = t => /Non-veg|Hot|Spicy/.test(t) ? 'pill r' : /^Veg$/.test(t) ? 'pill g' : 'pill';
+  const rel = P.filter(x => x.cat === p.cat && x.id !== id).slice(0, 6);
+  const facts = [['Shelf life', p.shelf || '[ADD]'], ['Storage', p.storage || 'Use a dry spoon'], ['Oil', p.oil || '[ADD]'], ['Preservatives', 'None added']];
+  return `<p class="crumb"><a href="#/">Home</a> › <a href="#/c/${p.cat}">${esc(c.name)}</a></p>
+  <div class="pimg"><img src="${p.img.replace('-324x324', '').replace(/-324x\d+/, '')}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src='${p.img}'"></div>
+  <section class="sec" style="padding-top:16px;gap:10px">
+  <div class="pills">${p.tags.map(t => `<span class="${pillCls(t)}">${esc(t)}</span>`).join('')}</div>
+  <h1 style="font-size:30px">${esc(p.name)}</h1><p class="muted" style="font-size:15px;margin-top:-4px">${esc(p.sub)}</p>
+  ${p.n ? `<a href="#reviews" style="font-size:14px;color:var(--ink);text-decoration:none"><span class="stars">★★★★★</span> <b>${p.r.toFixed(1)}</b> <span class="muted" style="text-decoration:underline">${p.n} reviews</span></a>` : '<p class="small muted">New product</p>'}
+  ${p.desc ? `<p style="font-size:15px;line-height:1.55;color:var(--body)">${esc(p.desc)}</p>` : ''}</section>
+  <section class="sec" style="gap:10px"><p style="font-size:14px;font-weight:600">${p.sizes.length > 1 ? 'Choose size' : 'Pack'}</p>
+  <div class="sizes">${p.sizes.map((z, i) => `<button class="size" data-size="${id}:${i}" aria-pressed="${i === st.s}"><b>${esc(z[0])}</b><span>${rs(z[1])}</span></button>`).join('')}</div></section>
+  <section class="sec" style="flex-direction:row;align-items:center"><p style="font-size:14px;font-weight:600;flex:1">Quantity</p>
+  <div class="step"><button data-pq="${id}:-1" aria-label="Decrease quantity">−</button><span>${st.q}</span><button data-pq="${id}:1" aria-label="Increase quantity">+</button></div></section>
+  <section class="sec"><form class="box" data-form="pin"><label for="pin" style="font-size:14px;font-weight:600">Check delivery</label>
+  <div class="two" style="gap:8px"><input id="pin" class="in" inputmode="numeric" maxlength="6" placeholder="6-digit pincode" style="flex:3"><button class="btn dark" style="flex:1;height:46px">Check</button></div>
+  <p class="small" id="pinOut" style="color:var(--green);font-weight:500">Free shipping in India · 3–7 business days</p>
+  <p class="small muted">Shipping abroad? Delivery in 4–9 business days. <a href="#/page/abroad">Details</a></p></form></section>
+  <section class="sec"><div class="facts">${facts.map(([a, b]) => `<div><p>${a}</p><p>${esc(b)}</p></div>`).join('')}</div></section>
+  <section class="sec" style="gap:0">
+  ${p.ingredients ? `<details open><summary>Ingredients</summary><p>${esc(p.ingredients)}</p></details>` : `<details><summary>Ingredients</summary><p>[Add the ingredient list for this product]</p></details>`}
+  ${p.enjoy ? `<details><summary>How to enjoy it</summary><p>${esc(p.enjoy)}</p></details>` : ''}
+  <details><summary>Our story</summary><p>Made fresh in small batches by women's teams in village kitchens.</p></details>
+  <details><summary>Shipping &amp; returns</summary><p>Free shipping across India, delivered in 3–7 business days. International rates depend on the country. <a href="#/page/shipping">Full policy</a></p></details></section>
+  <section class="sec" id="reviews"><h2 class="h2" style="font-size:22px">Reviews</h2>
+  ${p.n ? `<div style="display:flex;align-items:center;gap:14px"><p style="font-family:Fraunces,serif;font-size:40px;font-weight:700">${p.r.toFixed(1)}</p><div><p class="stars">★★★★★</p><p class="small muted">${p.n} ratings</p></div></div>
+  <div class="quote"><p style="font-size:14px">[Show 2–3 real reviews for this product here]</p></div>` : '<p class="small muted">No reviews yet. Be the first to review.</p>'}</section>
+  ${rel.length ? `<section class="sec"><div class="row"><h2 class="h2" style="font-size:22px">More ${esc(c.name.toLowerCase())}</h2><a class="small" href="#/c/${p.cat}">See all</a></div></section><div class="rail">${rel.map(card).join('')}</div>` : ''}
+  <div style="height:24px"></div>
+  <div class="buybar"><div><b>${rs(size[1] * st.q)}</b><span class="small muted">${esc(size[0])} × ${st.q}</span></div><button class="btn" data-buy="${id}">Add to cart</button></div>`;
+};
+
+V.cart = () => {
+  if (!cart.length) return `<div class="empty"><svg viewBox="0 0 24 24" style="width:48px;height:48px;color:var(--muted)" aria-hidden="true"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+  <h1 style="font-size:24px">Your cart is empty</h1><p class="muted">Start with our bestsellers.</p><a class="btn" href="#/c/veg">Shop pickles</a></div>
+  <section class="sec"><h2 class="h2" style="font-size:20px">Bestsellers</h2><div class="grid">${P.filter(p => p.best).map(card).join('')}</div></section>`;
+  const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0, left = GIFT_AT - sub;
+  return `<section class="sec"><h1 style="font-size:28px">Your cart <span class="muted" style="font-size:16px;font-family:Inter">(${count()} items)</span></h1>
+  <div class="box" style="gap:8px"><p style="font-size:14px;font-weight:600">${left > 0 ? `Add ${rs(left)} more for a free 100g Karam Podi` : '🎁 Free 100g Karam Podi added to your order'}</p>
+  <div class="prog"><i style="width:${Math.min(100, sub / GIFT_AT * 100)}%"></i></div></div>
+  <div>${cart.map((l, i) => { const p = byId[l.id]; return `<div class="line"><a href="#/p/${p.id}"><img src="${p.img}" alt=""></a><div class="mid">
+  <a class="name" href="#/p/${p.id}">${esc(p.name)}</a><p class="small muted">${esc(p.sizes[l.s][0])} · ${rs(unit(l))}</p>
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-top:4px"><div class="step sm"><button data-cq="${i}:-1" aria-label="Decrease">−</button><span>${l.q}</span><button data-cq="${i}:1" aria-label="Increase">+</button></div>
+  <b>${rs(unit(l) * l.q)}</b></div><button class="link" data-rm="${i}" style="align-self:flex-start">Remove</button></div></div>`; }).join('')}</div>
+  <form class="box" data-form="coupon"><label for="cp" style="font-size:14px;font-weight:600">Coupon code</label>
+  <div class="two" style="gap:8px"><input id="cp" class="in" placeholder="Try ${COUPON}" value="${esc(coupon)}" style="flex:3;text-transform:uppercase"><button class="btn dark" style="flex:1;height:46px">${coupon ? 'Change' : 'Apply'}</button></div>
+  ${coupon ? `<p class="small" style="color:${disc ? 'var(--green)' : '#B3261E'};font-weight:500">${disc ? `${COUPON} applied: 5% off your first order` : 'This code isn\u2019t valid'}</p>` : ''}</form>
+  <div class="box sum"><div class="row"><span>Subtotal</span><span>${rs(sub)}</span></div>
+  ${disc ? `<div class="row" style="color:var(--green)"><span>Discount (${COUPON})</span><span>−${rs(disc)}</span></div>` : ''}
+  <div class="row"><span>Shipping (India)</span><span style="color:var(--green);font-weight:600">Free</span></div>
+  <div class="row total"><span>Total</span><span>${rs(sub - disc)}</span></div><p class="small muted">Incl. of all taxes. International shipping is calculated at checkout.</p></div>
+  <a class="btn block" href="#/checkout" style="height:54px;font-size:16px">Checkout · ${rs(sub - disc)}</a>
+  <a href="#/categories" class="small" style="text-align:center">Continue shopping</a></section>`;
+};
+
+V.checkout = () => {
+  if (!cart.length) { location.hash = '#/cart'; return ''; }
+  const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0;
+  const f = (id, label, attrs = '') => `<div class="field" data-f="${id}"><label for="${id}">${label}</label><input id="${id}" name="${id}" class="in" ${attrs}><p class="err" hidden></p></div>`;
+  return `<p class="crumb"><a href="#/cart">‹ Back to cart</a></p>
+  <form class="sec" data-form="checkout" novalidate><h1 style="font-size:28px">Checkout</h1>
+  <p class="small" style="background:var(--sand);padding:10px 12px;border-radius:10px">Demo checkout: what you type stays on this page and is not sent anywhere.</p>
+  <h2 style="font-size:18px">Deliver to</h2>
+  <div class="two" role="radiogroup"><label class="radio"><input type="radio" name="where" value="in" checked> India</label><label class="radio"><input type="radio" name="where" value="abroad"> Abroad</label></div>
+  ${f('name', 'Full name', 'autocomplete="name" required')}
+  ${f('phone', 'Mobile number', 'type="tel" inputmode="tel" autocomplete="tel" required placeholder="10-digit mobile"')}
+  ${f('email', 'Email (for order updates)', 'type="email" autocomplete="email"')}
+  ${f('addr', 'House, street, area', 'autocomplete="street-address" required')}
+  <div class="two" style="gap:10px">${f('pincode', 'Pincode', 'inputmode="numeric" maxlength="6" autocomplete="postal-code" required')}${f('city', 'City', 'autocomplete="address-level2" required')}</div>
+  <h2 style="font-size:18px;margin-top:6px">Payment</h2>
+  <div style="display:flex;flex-direction:column;gap:8px">
+  <label class="radio"><input type="radio" name="pay" value="upi" checked> UPI (GPay, PhonePe, Paytm)</label>
+  <label class="radio"><input type="radio" name="pay" value="card"> Card / Net banking (Razorpay)</label>
+  <label class="radio"><input type="radio" name="pay" value="intl"> International card (Stripe)</label></div>
+  <div class="box sum"><div class="row"><span>${count()} items</span><span>${rs(sub)}</span></div>${disc ? `<div class="row" style="color:var(--green)"><span>Discount</span><span>−${rs(disc)}</span></div>` : ''}
+  <div class="row"><span>Shipping</span><span id="shipLbl">Free</span></div><div class="row total"><span>To pay</span><span>${rs(sub - disc)}</span></div></div>
+  <button class="btn block" style="height:54px;font-size:16px">Place order (demo)</button></form>`;
+};
+
+V.done = () => {
+  const o = store.get('last', null);
+  return `<div class="empty"><div style="width:64px;height:64px;border-radius:32px;background:#E3F0E4;color:var(--green);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" style="width:32px;height:32px" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+  <h1 style="font-size:26px">Order placed${o ? ', ' + esc(o.name.split(' ')[0]) : ''}!</h1>
+  <p class="muted" style="max-width:300px">This is how the confirmation screen would look. In this preview no order was created and nothing was charged.</p>
+  ${o ? `<div class="box" style="width:100%;text-align:left"><p class="small muted">Order #${o.no}</p><p style="font-weight:600">${o.items} items · ${rs(o.total)}</p><p class="small muted">Arriving in 3–7 business days</p></div>` : ''}
+  <a class="btn" href="#/">Back to home</a><a class="small" href="#/page/track">Track order</a></div>`;
+};
+
+V.search = q => {
+  const term = (q.get('q') || '').trim();
+  const words = term.toLowerCase().split(/\s+/).filter(Boolean);
+  const res = words.length ? P.filter(p => { const h = (p.name + ' ' + p.sub + ' ' + p.tags.join(' ') + ' ' + catById[p.cat].name).toLowerCase(); return words.every(w => h.includes(w)); }) : [];
+  const sugg = ['Avakaya', 'Chicken', 'Gongura', 'Karam podi', 'Laddu', 'Dosa mix', 'Combo'];
+  return `<form class="searchbar" data-form="search" role="search"><label for="sq" hidden>Search products</label>
+  <input id="sq" class="in" type="search" placeholder="Search pickles, podis, sweets…" value="${esc(term)}" autocomplete="off"></form>
+  <section class="sec" style="padding-top:4px" id="sres">${searchBody(term, res, sugg)}</section>`;
+};
+function searchBody(term, res, sugg) {
+  if (!term) return `<p class="small muted">Popular searches</p><div class="pills">${sugg.map(s => `<a class="chip" href="#/search?q=${encodeURIComponent(s)}">${s}</a>`).join('')}</div>`;
+  if (!res.length) return `<p>No results for “${esc(term)}”.</p><p class="small muted">Try a shorter word, or browse <a href="#/categories">all categories</a>.</p>`;
+  return `<p class="small muted">${res.length} result${res.length === 1 ? '' : 's'} for “${esc(term)}”</p><div class="grid">${res.map(card).join('')}</div>`;
+}
+
+const PAGES = {
+  about: ['About us', `<p class="lead">Sitara Foods makes homemade Andhra and Telangana food: pickles, podis, sweets and snacks.</p>
+    <div class="story" style="margin:0"><h2 style="font-size:20px">Made by women in village kitchens</h2><p style="line-height:1.55">Our food is made in small batches by rural women's teams. Ingredients are bought from local farmers at fair prices.</p></div>
+    <div class="facts"><div><p>Happy families</p><p>2 lakh+</p></div><div><p>Countries shipped</p><p>106+</p></div><div><p>Average rating</p><p>★ 4.9</p></div><div><p>Preservatives</p><p>None added</p></div></div>
+    <p class="small muted">[Add the founder's story and kitchen photos here]</p>`],
+  shipping: ['Shipping & returns', `<details open><summary>Shipping in India</summary><p>Free shipping to any part of India. Delivery in 3–7 business days from the date of shipping.</p></details>
+    <details open><summary>Same-day in Hyderabad</summary><p>Call or WhatsApp +91 79818 82581 before 12 PM for same-day delivery in Hyderabad.</p></details>
+    <details><summary>International</summary><p>Price depends on the country of delivery. Delivery in 4–9 business days from the date of shipping. <a href="#/page/abroad">More about shipping abroad</a></p></details>
+    <details><summary>Returns &amp; refunds</summary><p>[Add the return and refund policy]</p></details>`],
+  abroad: ['Shipping abroad', `<p class="lead">We deliver to 106+ countries, including the USA, UK, Canada, Australia and the Gulf.</p>
+    <div class="facts"><div><p>Delivery time</p><p>4–9 business days</p></div><div><p>Payment</p><p>International cards (Stripe)</p></div></div>
+    <details open><summary>Flying out soon?</summary><p>Order at least 7 days before you travel so it reaches you in time.</p></details>
+    <details><summary>Shipping cost</summary><p>Rates depend on the country and get cheaper per kg as you order more. [Add a rate table by country]</p></details>
+    <details><summary>Customs</summary><p>Our support team helps if your parcel is held at customs.</p></details>
+    <a class="btn" href="#/c/veg">Start shopping</a>`],
+  faq: ['FAQs', [['Do you add preservatives?', 'No. Our products are made without preservatives or added colours.'], ['How fresh are the pickles?', 'Pickles are made fresh in small batches, so what reaches you is only a few days old.'], ['How should I store pickles?', 'Keep them in the fridge for longer shelf life and always use a dry spoon.'], ['Is shipping free?', 'Yes, anywhere in India. International shipping is charged by country.'], ['Do you have pickles without garlic?', 'Yes, see the no-garlic combo and ask us on WhatsApp for single jars.'], ['Can I get a discount on my first order?', 'Use code SITARA5 for an extra 5% off your first order.']].map(([q, a], i) => `<details${i ? '' : ' open'}><summary>${q}</summary><p>${a}</p></details>`).join('')],
+  bulk: ['Bulk & wholesale', `<p class="lead">For weddings, corporate gifting, events and stores.</p>
+    <form data-form="bulk" class="box" novalidate style="gap:12px">
+    <div class="field" data-f="bname"><label for="bname">Your name</label><input id="bname" class="in" required><p class="err" hidden></p></div>
+    <div class="field" data-f="bphone"><label for="bphone">Mobile or email</label><input id="bphone" class="in" required><p class="err" hidden></p></div>
+    <div class="field"><label for="btype">What is it for?</label><select id="btype" class="in"><option>Wedding / function</option><option>Corporate gifting</option><option>Retail store</option><option>Restaurant</option><option>Other</option></select></div>
+    <div class="field"><label for="bqty">Approximate quantity</label><select id="bqty" class="in"><option>5–20 kg</option><option>20–50 kg</option><option>50–100 kg</option><option>100 kg+</option></select></div>
+    <div class="field"><label for="bmsg">Products and details</label><textarea id="bmsg" class="in" placeholder="Which products, delivery city and date"></textarea></div>
+    <button class="btn">Request quote</button><p class="small muted">Demo form: nothing is sent.</p></form>`],
+  contact: ['Contact', `<div class="box"><p style="font-weight:600">Customer support</p><a href="tel:+917981882581">+91 79818 82581</a><a href="mailto:wecare@sitarafoods.com">wecare@sitarafoods.com</a></div>
+    <a class="btn" style="background:var(--wa)" href="https://wa.me/917981882581" target="_blank" rel="noopener">Chat on WhatsApp</a>
+    <div class="box"><p style="font-weight:600">Head office</p><p class="small muted">221 Kalyan Nagar, Phase 1, Hyderabad, Telangana 500038</p>
+    <p style="font-weight:600;margin-top:6px">Fulfilment centre</p><p class="small muted">SuryaLok Complex, Gunfoundry Road, Basheerbagh, Hyderabad, Telangana 500001</p></div>`],
+  track: ['Track your order', `<form data-form="track" class="box" novalidate><div class="field" data-f="tno"><label for="tno">Order number</label><input id="tno" class="in" placeholder="e.g. 10452" inputmode="numeric" required><p class="err" hidden></p></div>
+    <div class="field" data-f="tph"><label for="tph">Mobile number</label><input id="tph" class="in" type="tel" required><p class="err" hidden></p></div><button class="btn dark">Track</button></form><div id="tout"></div>`]
+};
+V.page = id => {
+  const pg = PAGES[id]; if (!pg) return V.notfound();
+  return `<p class="crumb"><a href="#/">Home</a> › ${pg[0]}</p><section class="sec" style="padding-top:8px"><h1 style="font-size:30px">${pg[0]}</h1>${pg[1]}</section>${footer()}`;
+};
+V.notfound = () => `<div class="empty"><h1 style="font-size:24px">Page not found</h1><a class="btn" href="#/">Go home</a></div>`;
+
+// ---------- router ----------
+const offers = ['<span>Free 100g Karam Podi on orders over ₹799</span>', '<span>First order? Extra 5% off with <b>SITARA5</b></span>', '<span>Hyderabad same-day: WhatsApp before 12 PM</span>'];
+let oi = 0;
+function offer() { $('#offer').innerHTML = `${offers[oi]}<b>${oi + 1} / 3</b>`; }
+offer();
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { oi = (oi + 1) % 3; offer(); }, 4500);
+
+function route() {
+  const h = location.hash.slice(1) || '/';
+  const [path, qs] = h.split('?');
+  const q = new URLSearchParams(qs || '');
+  const parts = path.split('/').filter(Boolean);
+  let html, tab = '';
+  document.body.classList.remove('buying', 'nowa');
+  if (!parts.length) { html = V.home(); tab = 'home'; }
+  else if (parts[0] === 'categories') { html = V.categories(); tab = 'categories'; }
+  else if (parts[0] === 'c') { html = V.cat(parts[1], q); tab = 'categories'; }
+  else if (parts[0] === 'p') { html = V.product(parts[1]); document.body.classList.add('buying'); }
+  else if (parts[0] === 'cart') { html = V.cart(); tab = 'cart'; document.body.classList.add('nowa'); }
+  else if (parts[0] === 'checkout') { html = V.checkout(); document.body.classList.add('buying'); }
+  else if (parts[0] === 'done') html = V.done();
+  else if (parts[0] === 'search') { html = V.search(q); tab = 'search'; }
+  else if (parts[0] === 'page') html = V.page(parts[1]);
+  else html = V.notfound();
+  view.innerHTML = html;
+  document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  const titles = { p: () => byId[parts[1]] && byId[parts[1]].name, c: () => catById[parts[1]] && catById[parts[1]].name };
+  document.title = ((titles[parts[0]] && titles[parts[0]]()) || 'Sitara Foods') + ' · redesign preview';
+  closeMenu();
+  if (!samePage(h)) window.scrollTo(0, 0);
+  lastHash = h;
+  if (parts[0] === 'search') { const i = $('#sq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+let lastHash = '';
+const samePage = h => h.split('?')[0] === lastHash.split('?')[0] && h.startsWith('/c/');
+window.addEventListener('hashchange', route);
+
+// re-render without scrolling (state changes)
+function rerender() { const y = window.scrollY; route(); window.scrollTo(0, y); }
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-add],[data-size],[data-pq],[data-buy],[data-cq],[data-rm]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.add) { e.preventDefault(); add(d.add, 0); }
+  else if (d.size) { const [id, i] = d.size.split(':'); sel[id].s = +i; rerender(); }
+  else if (d.pq) { const [id, n] = d.pq.split(':'); sel[id].q = Math.max(1, Math.min(20, sel[id].q + +n)); rerender(); }
+  else if (d.buy) { const s = sel[d.buy]; add(d.buy, s.s, s.q); }
+  else if (d.cq) { const [i, n] = d.cq.split(':').map(Number); cart[i].q += n; if (cart[i].q < 1) cart.splice(i, 1); save(); rerender(); }
+  else if (d.rm) { const l = cart.splice(+d.rm, 1)[0]; save(); rerender(); toast(`Removed ${esc(byId[l.id].name)}`); }
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.sort) { const id = e.target.dataset.sort; const q = new URLSearchParams(location.hash.split('?')[1] || ''); q.set('sort', e.target.value); location.hash = `#/c/${id}?${q}`; }
+  if (e.target.name === 'where') { const s = $('#shipLbl'); if (s) s.textContent = e.target.value === 'in' ? 'Free' : 'Calculated by country'; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'sq') {
+    const term = e.target.value.trim(), words = term.toLowerCase().split(/\s+/).filter(Boolean);
+    const res = P.filter(p => { const h = (p.name + ' ' + p.sub + ' ' + p.tags.join(' ') + ' ' + catById[p.cat].name).toLowerCase(); return words.length && words.every(w => h.includes(w)); });
+    $('#sres').innerHTML = searchBody(term, res, ['Avakaya', 'Chicken', 'Gongura', 'Karam podi', 'Laddu', 'Dosa mix', 'Combo']);
+    history.replaceState(null, '', '#/search' + (term ? '?q=' + encodeURIComponent(term) : ''));
+  }
+  const f = e.target.closest('.field.bad'); if (f) { f.classList.remove('bad'); $('.err', f).hidden = true; }
+});
+function check(form, rules) {
+  let ok = true, first;
+  for (const [id, test, msg] of rules) {
+    const el = $('#' + id, form), fld = el.closest('.field'), bad = !test(el.value.trim());
+    fld.classList.toggle('bad', bad); const er = $('.err', fld); er.textContent = msg; er.hidden = !bad;
+    if (bad && !first) first = el; ok = ok && !bad;
+  }
+  if (first) first.focus();
+  return ok;
+}
+const req = v => v.length > 1, phone = v => /^(\+?\d[\d\s-]{8,14})$/.test(v), pin = v => /^\d{6}$/.test(v);
+document.addEventListener('submit', e => {
+  const f = e.target, k = f.dataset.form; if (!k) return;
+  e.preventDefault();
+  if (k === 'search') { const i = $('#sq'); i.blur(); }
+  if (k === 'news') { f.reset(); toast('Thanks! (Demo: nothing was sent.)'); }
+  if (k === 'pin') { const v = $('#pin').value.trim(), o = $('#pinOut'); if (!pin(v)) { o.style.color = '#B3261E'; o.textContent = 'Enter a 6-digit pincode'; } else { o.style.color = 'var(--green)'; o.textContent = `Delivers to ${v} · free shipping · 3–7 business days`; } }
+  if (k === 'coupon') { coupon = $('#cp').value.trim().toUpperCase(); save(); rerender(); }
+  if (k === 'checkout') {
+    const abroad = f.elements.where.value === 'abroad';
+    if (!check(f, [['name', req, 'Enter your name'], ['phone', phone, 'Enter a valid mobile number'], ['email', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address'], ['addr', req, 'Enter your address'], ['pincode', v => abroad ? v.length > 2 : pin(v), abroad ? 'Enter your postcode' : 'Enter a 6-digit pincode'], ['city', req, 'Enter your city']])) return;
+    const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0;
+    store.set('last', { name: f.elements.name.value.trim(), no: 10000 + Math.floor(Math.random() * 90000), items: count(), total: sub - disc });
+    cart = []; coupon = ''; save(); location.hash = '#/done';
+  }
+  if (k === 'bulk') { if (check(f, [['bname', req, 'Enter your name'], ['bphone', req, 'Enter a mobile number or email']])) { f.outerHTML = `<div class="box"><p style="font-weight:700">Thanks! We'd reply within a day.</p><p class="small muted">Demo form: nothing was sent.</p></div>`; } }
+  if (k === 'track') { if (check(f, [['tno', v => /^\d{3,}$/.test(v), 'Enter your order number'], ['tph', phone, 'Enter the mobile number used to order']])) { $('#tout').innerHTML = `<div class="box" style="margin-top:12px"><p style="font-weight:700">Order #${esc($('#tno').value)} · Shipped</p><p class="small muted">Demo: this is how tracking would look. Packed → Shipped → Out for delivery → Delivered.</p><div class="prog"><i style="width:50%"></i></div></div>`; } }
+});
+
+// menu
+const drawer = $('#drawer'), scrim = $('#scrim');
+$('#drawerCats').innerHTML = CATS.map(c => `<a href="#/c/${c.id}"><img src="${c.img}" alt="">${esc(c.name)}</a>`).join('');
+function openMenu() { drawer.hidden = scrim.hidden = false; $('#closeMenu').focus(); document.body.style.overflow = 'hidden'; }
+function closeMenu() { drawer.hidden = scrim.hidden = true; document.body.style.overflow = ''; }
+$('#menuBtn').onclick = openMenu; $('#closeMenu').onclick = closeMenu; scrim.onclick = closeMenu;
+drawer.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); $('#menuBtn').focus(); } });
+$('#searchBtn').onclick = () => { location.hash = '#/search'; };
+
+badges(); route();
+})();
