@@ -253,11 +253,9 @@ V.page = id => {
 V.notfound = () => `<div class="empty"><h1 style="font-size:24px">Page not found</h1><a class="btn" href="#/">Go home</a></div>`;
 
 // ---------- router ----------
-const offers = ['<span>Free 100g Karam Podi on orders over ₹799</span>', '<span>First order? Extra 5% off with <b>SITARA5</b></span>', '<span>Hyderabad same-day: WhatsApp before 12 PM</span>'];
-let oi = 0;
-function offer() { $('#offer').innerHTML = `${offers[oi]}<b>${oi + 1} / 3</b>`; }
-offer();
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => { oi = (oi + 1) % 3; offer(); }, 4500);
+const offers = ['<b>Winter gift:</b> Free 100g Karam Podi on orders over ₹799', 'First order? Extra 5% off with <b>SITARA5</b>', '<b>Hyderabad same-day:</b> WhatsApp +91 79818 82581 before 12 PM', '<b>Free shipping</b> across India', 'Shipping to <b>106+ countries</b>'];
+const run = cls => `<div class="${cls}">${offers.map(o => `<span class="item">${o}<span class="dot" aria-hidden="true">✦</span></span>`).join('')}</div>`;
+$('#offer').innerHTML = `<div class="track">${run('set')}${run('set dup').replace('class="set dup"', 'class="set dup" aria-hidden="true"')}</div>`;
 
 function route() {
   const h = location.hash.slice(1) || '/';
