@@ -82,7 +82,7 @@ const footer = () => `<footer>
 // ---------- views ----------
 const V = {};
 V.home = () => `
-<section class="sec hero"><div class="hero-img"><img src="images/hero.jpg" alt="Avakaya pickle, putharekulu and kura karam podi"></div>
+<section class="sec hero"><div class="hero-img"><img class="keep-style" src="images/hero.jpg" alt="Avakaya pickle, putharekulu and kura karam podi"></div>
 <p class="eyebrow">Made in small batches · Hyderabad</p><h1 style="font-size:36px">Pack the taste of home.</h1>
 <p class="lead">Homemade Andhra pickles, podis, sweets and snacks. No preservatives, no added colours.</p>
 <div class="two"><a class="btn" href="#/c/veg">Shop pickles</a><a class="btn ghost" href="#/c/combos">Combos &amp; gifts</a></div></section>
@@ -377,9 +377,12 @@ function route() {
   else if (parts[0] === 'page') html = V.page(parts[1]);
   else if (parts[0] === 'account') { html = V.account(parts[1], parts[2], q); tab = 'account'; }
   else html = V.notfound();
-  view.innerHTML = html;
+  if (rerendering && SM().patch) SM().patch(view, html);
+  else if (SM().render) SM().render(view, html, /^(p|checkout|done)$/.test(parts[0]) || (parts[0] === 'account' && parts[1]) || (parts[0] === 'page') ? 'fwd' : 'up');
+  else view.innerHTML = html;
   badges();
-  if (SM().page) { SM().page(view, !rerendering); SM().images(view); SM().tabs(); }
+  if (!rerendering && SM().images) SM().images(view);
+  SM().tabs && SM().tabs();
   if (parts[0] === 'done' && justOrdered) { justOrdered = false; SM().confetti && setTimeout(SM().confetti, 250); }
   if (!rerendering) $('#toast').hidden = true;
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
@@ -424,7 +427,7 @@ document.addEventListener('click', e => {
   else if (d.dq) { e.preventDefault(); const [id, s, n] = d.dq.split(':'); if (+n > 0 && SM().fly) SM().fly(t); setQty(id, +s, qtyOf(id, +s) + +n); rerender(); }
   else if (d.buy) { add(d.buy, sel[d.buy].s, 1, true); rerender(); }
   else if (d.cq) { const [i, n] = d.cq.split(':').map(Number); cart[i].q += n; if (cart[i].q < 1) cart.splice(i, 1); save(); rerender(); }
-  else if (d.rm) { const l = cart.splice(+d.rm, 1)[0]; save(); rerender(); toast(`Removed ${esc(byId[l.id].name)}`); }
+  else if (d.rm) { const go = () => { const l = cart.splice(+d.rm, 1)[0]; save(); rerender(); toast(`Removed ${esc(byId[l.id].name)}`); }; SM().leave ? SM().leave(t.closest('.line'), go) : go(); }
 });
 document.addEventListener('change', e => {
   if (e.target.dataset.sort) { const id = e.target.dataset.sort; const q = new URLSearchParams(location.hash.split('?')[1] || ''); q.set('sort', e.target.value); location.hash = `#/c/${id}?${q}`; }
@@ -501,7 +504,7 @@ function finishLogin(next) { remember(); login = { step: 'phone', phone: '' }; t
 // customisation sheet (Swiggy-style)
 const sheet = $('#sheet');
 let sh = null;
-function showSheet(html) { $('#toast').hidden = true; sheet.innerHTML = html; sheet.hidden = false; $('#scrim').hidden = false; document.body.style.overflow = 'hidden'; const f = sheet.querySelector('[data-focus]') || sheet.querySelector('button'); f && f.focus(); }
+function showSheet(html) { $('#toast').hidden = true; if (!sheet.hidden && SM().patch) { SM().patch(sheet, html); return; } sheet.innerHTML = html; sheet.hidden = false; $('#scrim').hidden = false; document.body.style.overflow = 'hidden'; const f = sheet.querySelector('[data-focus]') || sheet.querySelector('button'); f && f.focus(); }
 function closeSheet() { sheet.hidden = true; sh = null; if ($('#drawer').hidden) { $('#scrim').hidden = true; document.body.style.overflow = ''; } }
 function renderSheet() {
   const p = byId[sh.id], z = p.sizes[sh.s];
