@@ -147,3 +147,10 @@ body.buying .toast{bottom:90px}
 .searchbar{position:sticky;top:57px;z-index:15;background:var(--cream);padding:12px 16px}
 .hl{background:#FBE7B0;border-radius:3px}
 @media (prefers-reduced-motion:no-preference){.drawer:not([hidden]){animation:slide .2s ease-out}@keyframes slide{from{transform:translateX(-24px);opacity:.6}}}
+.cstep,.bstep{display:flex;align-items:center;justify-content:space-between;background:var(--red);color:#fff;border-radius:10px;font-weight:700}
+.cstep{margin:8px 10px 10px;height:40px}
+.bstep{height:52px;min-width:132px;border-radius:12px;font-size:17px}
+.cstep button,.bstep button{width:44px;height:100%;border:0;background:none;color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.cstep button:active,.bstep button:active{background:rgba(0,0,0,.15)}
+.size .inc{font-style:normal;color:var(--red);font-weight:700}
+@media (prefers-reduced-motion:no-preference){.cstep span,.bstep span{animation:pop .18s ease-out}@keyframes pop{from{transform:scale(1.35)}}}

@@ -25,6 +25,14 @@ function add(id, s, q = 1) {
   const p = byId[id];
   toast(`Added ${esc(p.name)} (${esc(p.sizes[s][0])})`, '#/cart', 'View cart');
 }
+const qtyOf = (id, s) => { const l = cart.find(x => x.id === id && x.s === s); return l ? l.q : 0; };
+function setQty(id, s, q) {
+  const i = cart.findIndex(x => x.id === id && x.s === s);
+  if (q <= 0) { if (i > -1) cart.splice(i, 1); }
+  else if (i > -1) cart[i].q = Math.min(q, 50); else cart.push({ id, s, q });
+  save();
+}
+const stepper = (id, s, q, cls) => `<div class="${cls}" role="group" aria-label="Quantity in cart"><button data-dq="${id}:${s}:-1" aria-label="${q === 1 ? 'Remove from cart' : 'Decrease quantity'}">${q === 1 ? '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : '−'}</button><span aria-live="polite">${q}</span><button data-dq="${id}:${s}:1" aria-label="Increase quantity">+</button></div>`;
 function badges() {
   const n = count();
   ['#cartBadge', '#tabBadge'].forEach(s => { const b = $(s); b.hidden = !n; b.textContent = n; });
@@ -45,7 +53,7 @@ function card(p) {
   <div class="body"><p class="${tagCls(p)}">${esc(p.tags.slice(0, 2).join(' · '))}</p><p class="name">${esc(p.name)}</p>
   <p class="rate">${p.n ? `${stars(p.r)} · ${p.n} reviews` : 'New'}</p>
   <p class="price">${p.sizes.length > 1 ? '<span>From </span>' : ''}${rs(s0[1])} <span>· ${esc(s0[0])}</span></p></div></a>
-  <button class="btn dark sm" data-add="${p.id}" aria-label="Add ${esc(p.name)} ${esc(s0[0])} to cart">Add ${esc(s0[0])}</button></div>`;
+  ${qtyOf(p.id, 0) ? stepper(p.id, 0, qtyOf(p.id, 0), 'cstep') : `<button class="btn dark sm" data-add="${p.id}" aria-label="Add ${esc(p.name)} ${esc(s0[0])} to cart">Add ${esc(s0[0])}</button>`}</div>`;
 }
 const footer = () => `<footer>
   <div class="field"><p style="font-weight:600;color:#fff">Get offers by email</p>
@@ -110,7 +118,7 @@ let sel = {};
 V.product = id => {
   const p = byId[id]; if (!p) return V.notfound();
   const c = catById[p.cat];
-  if (!sel[id]) sel[id] = { s: Math.min(1, p.sizes.length - 1), q: 1 };
+  if (!sel[id]) sel[id] = { s: Math.min(1, p.sizes.length - 1) };
   const st = sel[id], size = p.sizes[st.s];
   const pillCls = t => /Non-veg|Hot|Spicy/.test(t) ? 'pill r' : /^Veg$/.test(t) ? 'pill g' : 'pill';
   const rel = P.filter(x => x.cat === p.cat && x.id !== id).slice(0, 6);
@@ -123,9 +131,7 @@ V.product = id => {
   ${p.n ? `<a href="#reviews" style="font-size:14px;color:var(--ink);text-decoration:none"><span class="stars">★★★★★</span> <b>${p.r.toFixed(1)}</b> <span class="muted" style="text-decoration:underline">${p.n} reviews</span></a>` : '<p class="small muted">New product</p>'}
   ${p.desc ? `<p style="font-size:15px;line-height:1.55;color:var(--body)">${esc(p.desc)}</p>` : ''}</section>
   <section class="sec" style="gap:10px"><p style="font-size:14px;font-weight:600">${p.sizes.length > 1 ? 'Choose size' : 'Pack'}</p>
-  <div class="sizes">${p.sizes.map((z, i) => `<button class="size" data-size="${id}:${i}" aria-pressed="${i === st.s}"><b>${esc(z[0])}</b><span>${rs(z[1])}</span></button>`).join('')}</div></section>
-  <section class="sec" style="flex-direction:row;align-items:center"><p style="font-size:14px;font-weight:600;flex:1">Quantity</p>
-  <div class="step"><button data-pq="${id}:-1" aria-label="Decrease quantity">−</button><span>${st.q}</span><button data-pq="${id}:1" aria-label="Increase quantity">+</button></div></section>
+  <div class="sizes">${p.sizes.map((z, i) => `<button class="size" data-size="${id}:${i}" aria-pressed="${i === st.s}"><b>${esc(z[0])}</b><span>${rs(z[1])}${qtyOf(id, i) ? ` · <em class="inc">${qtyOf(id, i)} in cart</em>` : ''}</span></button>`).join('')}</div></section>
   <section class="sec"><form class="box" data-form="pin"><label for="pin" style="font-size:14px;font-weight:600">Check delivery</label>
   <div class="two" style="gap:8px"><input id="pin" class="in" inputmode="numeric" maxlength="6" placeholder="6-digit pincode" style="flex:3"><button class="btn dark" style="flex:1;height:46px">Check</button></div>
   <p class="small" id="pinOut" style="color:var(--green);font-weight:500">Free shipping in India · 3–7 business days</p>
@@ -141,7 +147,9 @@ V.product = id => {
   <div class="quote"><p style="font-size:14px">[Show 2–3 real reviews for this product here]</p></div>` : '<p class="small muted">No reviews yet. Be the first to review.</p>'}</section>
   ${rel.length ? `<section class="sec"><div class="row"><h2 class="h2" style="font-size:22px">More ${esc(c.name.toLowerCase())}</h2><a class="small" href="#/c/${p.cat}">See all</a></div></section><div class="rail">${rel.map(card).join('')}</div>` : ''}
   <div style="height:24px"></div>
-  <div class="buybar"><div><b>${rs(size[1] * st.q)}</b><span class="small muted">${esc(size[0])} × ${st.q}</span></div><button class="btn" data-buy="${id}">Add to cart</button></div>`;
+  ${(() => { const q = qtyOf(id, st.s); return q
+    ? `<div class="buybar">${stepper(id, st.s, q, 'bstep')}<a class="btn" href="#/cart">View cart · ${rs(subtotal())}</a></div>`
+    : `<div class="buybar"><div><b>${rs(size[1])}</b><span class="small muted">${esc(size[0])}</span></div><button class="btn" data-buy="${id}">Add to cart</button></div>`; })()}`;
 };
 
 V.cart = () => {
@@ -294,13 +302,13 @@ function rerender() { const y = window.scrollY; rerendering = true; route(); rer
 
 // ---------- events ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-add],[data-size],[data-pq],[data-buy],[data-cq],[data-rm]');
+  const t = e.target.closest('[data-add],[data-size],[data-dq],[data-buy],[data-cq],[data-rm]');
   if (!t) return;
   const d = t.dataset;
-  if (d.add) { e.preventDefault(); add(d.add, 0); }
+  if (d.add) { e.preventDefault(); add(d.add, 0); rerender(); }
   else if (d.size) { const [id, i] = d.size.split(':'); sel[id].s = +i; rerender(); }
-  else if (d.pq) { const [id, n] = d.pq.split(':'); sel[id].q = Math.max(1, Math.min(20, sel[id].q + +n)); rerender(); }
-  else if (d.buy) { const s = sel[d.buy]; add(d.buy, s.s, s.q); }
+  else if (d.dq) { e.preventDefault(); const [id, s, n] = d.dq.split(':'); setQty(id, +s, qtyOf(id, +s) + +n); rerender(); }
+  else if (d.buy) { add(d.buy, sel[d.buy].s, 1); rerender(); }
   else if (d.cq) { const [i, n] = d.cq.split(':').map(Number); cart[i].q += n; if (cart[i].q < 1) cart.splice(i, 1); save(); rerender(); }
   else if (d.rm) { const l = cart.splice(+d.rm, 1)[0]; save(); rerender(); toast(`Removed ${esc(byId[l.id].name)}`); }
 });
