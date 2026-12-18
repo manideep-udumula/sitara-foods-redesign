@@ -18,12 +18,12 @@ const save = () => { store.set('cart', cart); store.set('coupon', coupon); badge
 const unit = l => byId[l.id].sizes[l.s][1];
 const count = () => cart.reduce((a, l) => a + l.q, 0);
 const subtotal = () => cart.reduce((a, l) => a + unit(l) * l.q, 0);
-function add(id, s, q = 1) {
+function add(id, s, q = 1, quiet) {
   const l = cart.find(x => x.id === id && x.s === s);
   if (l) l.q = Math.min(l.q + q, 50); else cart.push({ id, s, q });
   save();
   const p = byId[id];
-  toast(`Added ${esc(p.name)} (${esc(p.sizes[s][0])})`, '#/cart', 'View cart');
+  if (!quiet) toast(`Added ${esc(p.name)} (${esc(p.sizes[s][0])})`, '#/cart', 'View cart');
 }
 const qtyOf = (id, s) => { const l = cart.find(x => x.id === id && x.s === s); return l ? l.q : 0; };
 function setQty(id, s, q) {
@@ -118,7 +118,7 @@ let sel = {};
 V.product = id => {
   const p = byId[id]; if (!p) return V.notfound();
   const c = catById[p.cat];
-  if (!sel[id]) sel[id] = { s: Math.min(1, p.sizes.length - 1) };
+  if (!sel[id]) { const c0 = p.sizes.findIndex((_, i) => qtyOf(id, i)); sel[id] = { s: c0 > -1 ? c0 : Math.min(1, p.sizes.length - 1) }; }
   const st = sel[id], size = p.sizes[st.s];
   const pillCls = t => /Non-veg|Hot|Spicy/.test(t) ? 'pill r' : /^Veg$/.test(t) ? 'pill g' : 'pill';
   const rel = P.filter(x => x.cat === p.cat && x.id !== id).slice(0, 6);
@@ -308,7 +308,7 @@ document.addEventListener('click', e => {
   if (d.add) { e.preventDefault(); add(d.add, 0); rerender(); }
   else if (d.size) { const [id, i] = d.size.split(':'); sel[id].s = +i; rerender(); }
   else if (d.dq) { e.preventDefault(); const [id, s, n] = d.dq.split(':'); setQty(id, +s, qtyOf(id, +s) + +n); rerender(); }
-  else if (d.buy) { add(d.buy, sel[d.buy].s, 1); rerender(); }
+  else if (d.buy) { add(d.buy, sel[d.buy].s, 1, true); rerender(); }
   else if (d.cq) { const [i, n] = d.cq.split(':').map(Number); cart[i].q += n; if (cart[i].q < 1) cart.splice(i, 1); save(); rerender(); }
   else if (d.rm) { const l = cart.splice(+d.rm, 1)[0]; save(); rerender(); toast(`Removed ${esc(byId[l.id].name)}`); }
 });
