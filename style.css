@@ -1,8 +1,8 @@
 :root{--ink:#2B1D16;--muted:#6B5A4E;--body:#3E2F26;--red:#A1301F;--red-d:#7A2215;--tur:#E9A825;--cream:#FFF8EE;--sand:#F3E6D3;--line:#EADFCF;--green:#1F5A2C;--wa:#1F7A4A}
 [hidden]{display:none!important}
 *{box-sizing:border-box}
-html{background:#EFE4D3}
-body{margin:0;font-family:'Inter',system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+html{background:#EFE4D3;-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip}
+body{margin:0;overflow-x:clip;width:100%;font-family:'Inter',system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:'Fraunces',Georgia,serif;margin:0;line-height:1.15}
 p{margin:0}
 a{color:var(--red)}
@@ -12,7 +12,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 img{display:block;max-width:100%}
 .preview{background:var(--tur);font-size:12px;font-weight:600;text-align:center;padding:7px 12px;line-height:1.4}
 .preview a{color:var(--ink)}
-.app{max-width:480px;margin:0 auto;background:var(--cream);min-height:100vh;position:relative;padding-bottom:84px}
+.app{max-width:480px;margin:0 auto;background:var(--cream);min-height:100vh;min-height:100dvh;overflow-x:clip;position:relative;padding-bottom:84px}
 .offer{background:var(--ink);color:var(--cream);font-size:12.5px;font-weight:500;height:36px;overflow:hidden;display:flex;align-items:center;-webkit-mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);mask:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
 .offer .track{display:flex;flex:none;white-space:nowrap;animation:tick 32s linear infinite}
 .offer:hover .track,.offer:focus-within .track{animation-play-state:paused}
@@ -78,7 +78,7 @@ main{outline:none}
 footer{margin-top:32px;background:var(--ink);color:var(--line);padding:26px 16px 30px;display:flex;flex-direction:column;gap:18px;font-size:14px}
 footer a{color:var(--line)}
 footer .links{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.in{height:46px;border:1.5px solid #D9C8B2;border-radius:10px;padding:0 12px;font-size:15px;background:#fff;width:100%}
+.in{height:46px;border:1.5px solid #D9C8B2;border-radius:10px;padding:0 12px;font-size:16px;min-width:0;background:#fff;width:100%}
 textarea.in{height:auto;min-height:96px;padding:10px 12px;resize:vertical}
 .in:focus{outline:2px solid var(--tur);outline-offset:1px}
 .field{display:flex;flex-direction:column;gap:6px}
@@ -178,3 +178,16 @@ body.buying .toast{bottom:90px}
 .mi:first-child{border-top:0}
 .mi svg{color:var(--red)}
 .mi:active{background:var(--sand)}
+
+/* mobile: no zoom on focus (iOS zooms inputs under 16px), nothing wider than the screen */
+input,select,textarea{font-size:16px!important}
+input[type=radio],input[type=checkbox]{flex:none}
+img,svg,video{max-width:100%}
+.app *{min-width:0}
+.rail,.toolbar{overscroll-behavior-x:contain}
+.sheet,.drawer{overscroll-behavior:contain}
+.sheet{max-height:88dvh}
+.two>*{min-width:0}
+.buybar,.tabs,.sheet,.toast{max-width:min(480px,100vw)}
+.wa{right:max(14px,calc(50vw - 226px))}
+@media (max-width:360px){.sec{padding-left:12px;padding-right:12px}.rail{padding:0 12px 4px}.grid{gap:8px}.card .btn,.cstep{margin-left:8px;margin-right:8px}.logo{font-size:20px}.icon{width:40px}.h2{font-size:22px}}
