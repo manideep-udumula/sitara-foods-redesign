@@ -25,7 +25,10 @@ const save = () => { store.set('cart', cart); store.set('coupon', coupon); badge
 const unit = l => byId[l.id].sizes[l.s][1];
 const count = () => cart.reduce((a, l) => a + l.q, 0);
 const subtotal = () => cart.reduce((a, l) => a + unit(l) * l.q, 0);
+let flyFrom = null, sheetOpener = null, justOrdered = false;
+const SM = () => window.SFMotion || {};
 function add(id, s, q = 1, quiet) {
+  SM().fly && SM().fly(flyFrom);
   lastSize[id] = s;
   const l = cart.find(x => x.id === id && x.s === s);
   if (l) l.q = Math.min(l.q + q, 50); else cart.push({ id, s, q });
@@ -79,7 +82,7 @@ const footer = () => `<footer>
 // ---------- views ----------
 const V = {};
 V.home = () => `
-<section class="sec hero"><img src="images/hero.jpg" alt="Avakaya pickle, putharekulu and kura karam podi">
+<section class="sec hero"><div class="hero-img"><img src="images/hero.jpg" alt="Avakaya pickle, putharekulu and kura karam podi"></div>
 <p class="eyebrow">Made in small batches · Hyderabad</p><h1 style="font-size:36px">Pack the taste of home.</h1>
 <p class="lead">Homemade Andhra pickles, podis, sweets and snacks. No preservatives, no added colours.</p>
 <div class="two"><a class="btn" href="#/c/veg">Shop pickles</a><a class="btn ghost" href="#/c/combos">Combos &amp; gifts</a></div></section>
@@ -223,7 +226,7 @@ V.checkout = () => {
 
 V.done = () => {
   const o = orders[0];
-  return `<div class="empty"><div style="width:64px;height:64px;border-radius:32px;background:#E3F0E4;color:var(--green);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" style="width:32px;height:32px" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+  return `<div class="empty"><div style="width:64px;height:64px;border-radius:32px;background:#E3F0E4;color:var(--green);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" style="width:32px;height:32px" aria-hidden="true"><path class="draw" d="M5 12l5 5 9-10"/></svg></div>
   <h1 style="font-size:26px">Order placed${o ? ', ' + esc(o.addr.name.split(' ')[0]) : ''}!</h1>
   <p class="muted" style="max-width:300px">This is how the confirmation screen would look. In this preview no order was created and nothing was charged.</p>
   ${o ? `<div class="box" style="width:100%;text-align:left"><p class="small muted">Order #${o.no}</p><p style="font-weight:600">${o.count} item${o.count === 1 ? '' : 's'} · ${rs(o.total)}</p><p class="small muted">Arriving in 3–7 business days</p></div>` : ''}
@@ -376,6 +379,8 @@ function route() {
   else html = V.notfound();
   view.innerHTML = html;
   badges();
+  if (SM().page) { SM().page(view, !rerendering); SM().images(view); SM().tabs(); }
+  if (parts[0] === 'done' && justOrdered) { justOrdered = false; SM().confetti && setTimeout(SM().confetti, 250); }
   if (!rerendering) $('#toast').hidden = true;
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   const titles = { p: () => byId[parts[1]] && byId[parts[1]].name, c: () => catById[parts[1]] && catById[parts[1]].name };
@@ -395,27 +400,28 @@ function rerender() { const y = window.scrollY; rerendering = true; route(); rer
 
 // ---------- events ----------
 document.addEventListener('click', e => {
+  flyFrom = e.target.closest('button,a');
   const t = e.target.closest('[data-add],[data-size],[data-dq],[data-cs],[data-buy],[data-cq],[data-rm],[data-sh],[data-wish],[data-logout],[data-reorder],[data-adel],[data-adef],[data-lchange]');
   if (!t) return;
   const d = t.dataset;
-  if (d.add) { e.preventDefault(); const p = byId[d.add]; if (p.sizes.length > 1) openSheet(d.add); else { add(d.add, 0); rerender(); } }
+  if (d.add) { e.preventDefault(); const p = byId[d.add]; sheetOpener = t; if (p.sizes.length > 1) openSheet(d.add); else { add(d.add, 0); rerender(); } }
   else if (d.cs) {
     e.preventDefault(); const [id, n] = d.cs.split(':'), p = byId[id], ls = linesOf(id);
     if (+n > 0) {
-      if (p.sizes.length === 1) { setQty(id, 0, qtyOf(id, 0) + 1); rerender(); }
-      else openRepeat(id);
+      if (p.sizes.length === 1) { SM().fly && SM().fly(t); setQty(id, 0, qtyOf(id, 0) + 1); rerender(); }
+      else { sheetOpener = t; openRepeat(id); }
     } else if (ls.length === 1) { setQty(id, ls[0].s, ls[0].q - 1); rerender(); }
     else toast(`${esc(p.name)} has more than one size in your cart. Remove the one you don't want from the cart.`, '#/cart', 'Go to cart');
   }
   else if (d.sh) { sheetAct(d.sh, t); }
-  else if (d.wish) { e.preventDefault(); const on = wish.includes(d.wish); wish = on ? wish.filter(x => x !== d.wish) : [d.wish, ...wish]; persist(); rerender(); toast(on ? 'Removed from wishlist' : 'Saved to wishlist', on ? '' : '#/account/wishlist', 'View'); }
+  else if (d.wish) { e.preventDefault(); const on = wish.includes(d.wish); SM().heart && SM().heart(t, !on); wish = on ? wish.filter(x => x !== d.wish) : [d.wish, ...wish]; persist(); rerender(); if (!on) document.querySelectorAll(`[data-wish="${d.wish}"]`).forEach(b => b.classList.add('pop')); toast(on ? 'Removed from wishlist' : 'Saved to wishlist', on ? '' : '#/account/wishlist', 'View'); }
   else if ('logout' in d) { user = null; persist(); login = { step: 'phone', phone: '' }; toast('Logged out'); location.hash = '#/'; }
   else if (d.reorder) { const o = orders.find(x => String(x.no) === d.reorder); o.lines.forEach(l => byId[l.id] && setQty(l.id, l.s, qtyOf(l.id, l.s) + l.q)); toast('Items added to your cart', '#/cart', 'View cart'); rerender(); }
   else if (d.adel) { if (confirm('Delete this address?')) { const wasDef = addrs.find(x => x.id === d.adel).def; addrs = addrs.filter(x => x.id !== d.adel); if (wasDef && addrs[0]) addrs[0].def = true; persist(); rerender(); toast('Address deleted'); } }
   else if (d.adef) { addrs.forEach(x => x.def = x.id === d.adef); persist(); rerender(); }
   else if ('lchange' in d) { login.step = 'phone'; rerender(); }
   else if (d.size) { const [id, i] = d.size.split(':'); sel[id].s = +i; rerender(); }
-  else if (d.dq) { e.preventDefault(); const [id, s, n] = d.dq.split(':'); setQty(id, +s, qtyOf(id, +s) + +n); rerender(); }
+  else if (d.dq) { e.preventDefault(); const [id, s, n] = d.dq.split(':'); if (+n > 0 && SM().fly) SM().fly(t); setQty(id, +s, qtyOf(id, +s) + +n); rerender(); }
   else if (d.buy) { add(d.buy, sel[d.buy].s, 1, true); rerender(); }
   else if (d.cq) { const [i, n] = d.cq.split(':').map(Number); cart[i].q += n; if (cart[i].q < 1) cart.splice(i, 1); save(); rerender(); }
   else if (d.rm) { const l = cart.splice(+d.rm, 1)[0]; save(); rerender(); toast(`Removed ${esc(byId[l.id].name)}`); }
@@ -465,7 +471,7 @@ document.addEventListener('submit', e => {
     if (!user && el.email && !check(f, [['email', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address']])) return;
     const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0;
     orders.unshift({ no: 10000 + Math.floor(Math.random() * 90000), date: Date.now(), lines: cart.map(l => ({ ...l })), count: count(), total: sub - disc, disc, pay: el.pay.value, addr: ad, status: 'Placed' });
-    persist(); cart = []; coupon = ''; save(); location.hash = '#/done';
+    persist(); cart = []; coupon = ''; save(); justOrdered = true; location.hash = '#/done';
   }
   if (k === 'lphone') { if (check(f, [['lphone', v => /^[6-9]\d{9}$/.test(v), 'Enter a valid 10-digit mobile number']])) { login = { step: 'otp', phone: $('#lphone').value.trim() }; rerender(); $('#otp').focus(); } }
   if (k === 'otp') { if (check(f, [['otp', v => /^\d{4}$/.test(v), 'Enter the 4-digit code']])) {
@@ -521,9 +527,9 @@ function sheetAct(a, el) {
   if (a === 'size') { sh.s = +el.value; renderSheet(); return; }
   if (a === 'inc') { sh.q = Math.min(sh.q + 1, 20); renderSheet(); return; }
   if (a === 'dec') { sh.q = Math.max(sh.q - 1, 1); renderSheet(); return; }
-  if (a === 'add') { const { id, s, q } = sh; closeSheet(); add(id, s, q); rerender(); return; }
+  if (a === 'add') { const { id, s, q } = sh; flyFrom = sheetOpener; closeSheet(); add(id, s, q); rerender(); return; }
   if (a === 'choose') { openSheet(sh.id, sh.s); return; }
-  if (a === 'repeat') { const { id, s } = sh; closeSheet(); setQty(id, s, qtyOf(id, s) + 1); lastSize[id] = s; rerender(); }
+  if (a === 'repeat') { const { id, s } = sh; closeSheet(); SM().fly && SM().fly(sheetOpener); setQty(id, s, qtyOf(id, s) + 1); lastSize[id] = s; rerender(); }
 }
 sheet.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 

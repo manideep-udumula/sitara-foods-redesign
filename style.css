@@ -191,3 +191,69 @@ img,svg,video{max-width:100%}
 .buybar,.tabs,.sheet,.toast{max-width:min(480px,100vw)}
 .wa{right:max(14px,calc(50vw - 226px))}
 @media (max-width:360px){.sec{padding-left:12px;padding-right:12px}.rail{padding:0 12px 4px}.grid{gap:8px}.card .btn,.cstep{margin-left:8px;margin-right:8px}.logo{font-size:20px}.icon{width:40px}.h2{font-size:22px}}
+
+/* ---------- motion (only when the device allows it) ---------- */
+.hero-img{border-radius:20px;overflow:hidden;background:var(--sand)}
+.hero-img img{border-radius:0;will-change:transform;transform:scale(1.04)}
+.btn,.chip,.size,.icon,.heart,.cats a,.mi,.opt{transition:transform .14s ease,background-color .2s,box-shadow .2s,color .2s}
+.top{transition:box-shadow .25s}
+.top.scrolled{box-shadow:0 6px 18px rgba(43,29,22,.08)}
+.tab-ind{position:absolute;top:0;left:0;width:28px;height:3px;border-radius:0 0 3px 3px;background:var(--red);transition:transform .35s cubic-bezier(.3,.7,.2,1),opacity .2s;pointer-events:none}
+.flyer{position:fixed;z-index:60;border-radius:50%;object-fit:cover;pointer-events:none;box-shadow:0 8px 24px rgba(43,29,22,.3);border:3px solid #fff}
+.spark{position:fixed;z-index:60;width:7px;height:7px;border-radius:50%;background:var(--red);pointer-events:none}
+.spark:nth-of-type(2n){background:var(--tur)}
+.confetti{position:fixed;top:62vh;z-index:60;pointer-events:none}
+img{transition:opacity .45s ease}
+@media (prefers-reduced-motion:no-preference){
+  #view.enter{animation:pageIn .42s cubic-bezier(.2,.7,.2,1)}
+  @keyframes pageIn{from{opacity:0;transform:translateY(14px)}}
+  .rv{opacity:0;transform:translateY(18px)}
+  .rv.in{animation:rise .6s cubic-bezier(.2,.7,.2,1) var(--d,0ms) both}
+  @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  .hero .w{display:inline-block;animation:word .7s cubic-bezier(.2,.8,.2,1) var(--d,0ms) both}
+  @keyframes word{from{opacity:0;transform:translateY(.45em) rotate(2deg)}}
+  .hero .eyebrow{animation:fadeIn .6s .05s both}.hero .lead{animation:rise .6s .45s both}.hero .two{animation:rise .6s .6s both}
+  @keyframes fadeIn{from{opacity:0}}
+  img.loading{opacity:.001}
+  .card .loading,.pimg .loading,.cats .loading,.hero-img .loading{opacity:1;color:transparent;background:linear-gradient(100deg,#F3E6D3 30%,#FBF4E8 50%,#F3E6D3 70%) 0 0/250% 100%;animation:shimmer 1.3s linear infinite}
+  @keyframes shimmer{to{background-position:-150% 0}}
+  .btn:active,.chip:active,.size:active,.opt:active,.mi:active{transform:scale(.97)}
+  .icon:active,.heart:active{transform:scale(.88)}
+  @media (hover:hover){
+    .card{transition:transform .25s cubic-bezier(.2,.7,.2,1),box-shadow .25s}
+    .card:hover{transform:translateY(-4px);box-shadow:0 12px 28px rgba(43,29,22,.12)}
+    .card img{transition:transform .5s cubic-bezier(.2,.7,.2,1),opacity .45s}
+    .card:hover img{transform:scale(1.06)}
+    .cats a:hover img{transform:scale(1.08) rotate(-3deg)}
+    .btn:hover{box-shadow:0 6px 16px rgba(161,48,31,.25)}
+    .btn.dark:hover{box-shadow:0 6px 16px rgba(43,29,22,.25)}
+  }
+  .cats img{transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+  .badge.bump{animation:bump .45s cubic-bezier(.3,1.8,.5,1)}
+  @keyframes bump{40%{transform:scale(1.5)}}
+  .heart.pop svg,[data-wish].pop svg{animation:heart .5s cubic-bezier(.3,1.8,.5,1)}
+  @keyframes heart{30%{transform:scale(1.45)}60%{transform:scale(.9)}}
+  .cstep,.bstep{animation:stepIn .28s cubic-bezier(.3,1.5,.5,1)}
+  @keyframes stepIn{from{transform:scale(.85);opacity:.4}}
+  .prog i{animation:fill .9s cubic-bezier(.2,.7,.2,1)}
+  @keyframes fill{from{width:0}}
+  .toast:not([hidden]){animation:toastIn .35s cubic-bezier(.2,.8,.2,1)}
+  @keyframes toastIn{from{opacity:0;transform:translate(-50%,16px)}}
+  details[open]>*:not(summary){animation:fadeDown .3s ease}
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-6px)}}
+  .scrim:not([hidden]){animation:fadeIn .25s}
+  .draw{stroke-dasharray:24;stroke-dashoffset:24;animation:draw .55s .25s ease-out forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .empty>div:first-child{animation:popIn .5s cubic-bezier(.3,1.6,.5,1)}
+  @keyframes popIn{from{transform:scale(.3);opacity:0}}
+  .wa{animation:waIn .6s 1s cubic-bezier(.3,1.6,.5,1) both}
+  .wa::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 rgba(31,122,74,.5);animation:ring 2.8s 2s ease-out infinite}
+  @keyframes waIn{from{transform:scale(0)}}
+  @keyframes ring{0%{box-shadow:0 0 0 0 rgba(31,122,74,.45)}70%,100%{box-shadow:0 0 0 14px rgba(31,122,74,0)}}
+  .avatar{animation:popIn .5s cubic-bezier(.3,1.6,.5,1)}
+  .band{background-image:radial-gradient(circle at 85% 15%,rgba(233,168,37,.25),transparent 45%);background-size:200% 200%;animation:glow 9s ease-in-out infinite alternate}
+  @keyframes glow{to{background-position:100% 100%}}
+}
+@media (prefers-reduced-motion:reduce){.hero-img img{transform:none!important}.wa::after{display:none}}
+
+img.broken{color:transparent;background:var(--sand)}
