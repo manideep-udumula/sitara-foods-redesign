@@ -23,7 +23,7 @@ html.booting{overflow:hidden}
 </style>
 <link rel="preload" href="images/hero.jpg" as="image">
 <script>setTimeout(function(){document.documentElement.classList.remove("booting");var s=document.getElementById("splash");if(s)s.remove();},3000)</script>
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="jar"><div class="fill"></div><svg viewBox="0 0 64 76"><path d="M18 4h28v8H18z"/><path d="M14 14h36c3 0 5 2 5 5v47c0 3-2 6-6 6H15c-4 0-6-3-6-6V19c0-3 2-5 5-5z"/></svg></div><div class="word">Sitara <span>Foods</span></div><div class="tag">Taste of home</div></div>
@@ -65,11 +65,14 @@ html.booting{overflow:hidden}
     <a href="#/page/about">About us</a>
     <a href="#/page/contact">Contact</a>
   </nav>
+  <p class="drawer-label">For the team</p>
+  <nav><a href="admin.html">Admin panel (inventory &amp; prices)</a></nav>
 </aside>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Choose options" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="data.js?v=19"></script>
-<script src="motion.js?v=19"></script>
-<script src="app.js?v=19"></script>
+<script src="data.js?v=20"></script>
+<script src="store.js?v=20"></script>
+<script src="motion.js?v=20"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>

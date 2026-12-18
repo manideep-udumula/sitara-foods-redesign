@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2B1D16">
+<title>Admin · Sitara Foods</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css?v=1">
+</head>
+<body>
+<div id="gate" class="gate" hidden>
+  <form id="gateForm" class="gate-card">
+    <p class="brand">Sitara <span>Foods</span></p>
+    <h1>Admin</h1>
+    <label for="pin">Admin PIN</label>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+    <p class="err" id="pinErr" hidden>Wrong PIN</p>
+    <button class="btn">Enter</button>
+    <p class="note">Demo gate: the PIN is <b>2580</b>. A real admin login needs a server, which this preview doesn't have.</p>
+  </form>
+</div>
+<div id="shell" class="shell" hidden>
+  <aside class="side" id="side">
+    <div class="side-head"><p class="brand">Sitara <span>Foods</span></p><span class="tag">Admin</span></div>
+    <nav id="nav">
+      <a href="#/dashboard" data-r="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg>Dashboard</a>
+      <a href="#/products" data-r="products"><svg viewBox="0 0 24 24"><path d="M7 4h10v4H7z"/><path d="M5 8h14v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/></svg>Products &amp; prices</a>
+      <a href="#/inventory" data-r="inventory"><svg viewBox="0 0 24 24"><path d="M3 9l9-5 9 5v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M8 20v-7h8v7"/></svg>Inventory<span class="pill warn" id="lowBadge" hidden></span></a>
+      <a href="#/inflow" data-r="inflow"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>Inflow (receive)</a>
+      <a href="#/outflow" data-r="outflow"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 17v3h16v-3"/></svg>Outflow (issue)</a>
+      <a href="#/transfer" data-r="transfer"><svg viewBox="0 0 24 24"><path d="M4 8h14l-3-3M20 16H6l3 3"/></svg>Transfers</a>
+      <a href="#/orders" data-r="orders"><svg viewBox="0 0 24 24"><path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Orders<span class="pill" id="ordBadge" hidden></span></a>
+      <a href="#/ledger" data-r="ledger"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>Stock ledger</a>
+      <a href="#/settings" data-r="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</a>
+    </nav>
+    <div class="side-foot"><a href="./" target="_blank" rel="noopener">View store ↗</a><button id="lock" class="link">Lock</button></div>
+  </aside>
+  <div class="main">
+    <header class="bar"><button class="icon" id="menuBtn" aria-label="Open menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><h1 id="title">Dashboard</h1><span class="grow"></span><a class="btn sm ghost hide-sm" href="#/inflow">+ Receive stock</a><a class="btn sm" href="#/products/new">+ Product</a></header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <div class="scrim" id="scrim" hidden></div>
+</div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="data.js?v=20"></script>
+<script src="store.js?v=20"></script>
+<script src="admin.js?v=2"></script>
+</body>
+</html>

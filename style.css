@@ -288,3 +288,13 @@ img.broken{color:transparent;background:var(--sand)}
   @keyframes orb{to{transform:translate3d(-150px,140px,0) scale(1.3)}}
   .offer .item b{display:inline-block}
 }
+/* stock states */
+.btn.soldout,.btn.soldout:active{background:#E9DFD2;color:#7A6A5E;box-shadow:none;transform:none}
+.card a.is-out img{filter:grayscale(.65);opacity:.75}
+.card a{position:relative}
+.outtag{position:absolute;left:8px;top:8px;z-index:2;background:var(--ink);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;padding:4px 8px;border-radius:6px}
+.cust.lowst{color:var(--red);font-weight:600}
+.size.none{background:#F7F1E8;color:#9A8A7E;border-style:dashed}
+.size .out,.opt .out{font-style:normal;color:#9A8A7E;font-weight:600}
+.opt.none{opacity:.6;cursor:not-allowed}
+.cstep button[disabled],.bstep button[disabled]{opacity:.4;cursor:not-allowed}

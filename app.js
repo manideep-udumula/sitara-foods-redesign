@@ -1,7 +1,12 @@
 (() => {
 const $ = (s, el = document) => el.querySelector(s);
 const view = $('#view');
+if (window.SF) SF.applyToStorefront();
 const byId = Object.fromEntries(P.map(p => [p.id, p]));
+const skuOf = (id, s) => { const p = byId[id]; return p && p.sizes[s] ? id + ':' + (p.sizes[s][2] || s) : ''; };
+const avail = (id, s) => window.SF ? Math.max(0, SF.stock(skuOf(id, s))) : 99;
+const lowAt = id => window.SF ? SF.lowOf(byId[id]) : 0;
+const firstIn = id => { const p = byId[id]; const i = p.sizes.findIndex((_, k) => avail(id, k) > 0); return i; };
 const catById = Object.fromEntries(CATS.map(c => [c.id, c]));
 const rs = n => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,7 +17,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('sf_' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('sf_' + k, JSON.stringify(v)); } catch (e) {} }
 };
-let cart = store.get('cart', []).filter(l => byId[l.id] && byId[l.id].sizes[l.s]);
+let cart = store.get('cart', []).map(l => { const p = byId[l.id]; if (!p) return null; if (l.k) { const i = p.sizes.findIndex(z => z[2] === l.k); if (i < 0) return null; l.s = i; } else if (p.sizes[l.s]) l.k = p.sizes[l.s][2]; else return null; return l; }).filter(Boolean);
 let coupon = store.get('coupon', '');
 let user = store.get('user', null);           // {name, phone, email}
 let addrs = store.get('addrs', []);           // [{id,label,name,phone,line,pincode,city,where,def}]
@@ -30,23 +35,29 @@ const SM = () => window.SFMotion || {};
 function add(id, s, q = 1, quiet) {
   SM().fly && SM().fly(flyFrom);
   lastSize[id] = s;
+  const p = byId[id], have = qtyOf(id, s), max = avail(id, s);
+  if (have >= max) { toast(max ? `Only ${max} of ${esc(p.name)} (${esc(p.sizes[s][0])}) in stock, all in your cart` : `${esc(p.name)} (${esc(p.sizes[s][0])}) is sold out`); return false; }
+  const add = Math.min(q, max - have);
   const l = cart.find(x => x.id === id && x.s === s);
-  if (l) l.q = Math.min(l.q + q, 50); else cart.push({ id, s, q });
+  if (l) l.q += add; else cart.push({ id, s, q: add, k: p.sizes[s][2] });
   save();
-  const p = byId[id];
-  if (!quiet) toast(`Added ${esc(p.name)} (${esc(p.sizes[s][0])})`, '#/cart', 'View cart');
+  if (add < q) toast(`Only ${max} in stock, so ${add} added`, '#/cart', 'View cart');
+  else if (!quiet) toast(`Added ${esc(p.name)} (${esc(p.sizes[s][0])})`, '#/cart', 'View cart');
+  return true;
 }
 const qtyOf = (id, s) => { const l = cart.find(x => x.id === id && x.s === s); return l ? l.q : 0; };
 function setQty(id, s, q) {
   const i = cart.findIndex(x => x.id === id && x.s === s);
+  const max = avail(id, s);
+  if (q > max) { toast(max ? `Only ${max} in stock` : 'Sold out'); q = max; }
   if (q <= 0) { if (i > -1) cart.splice(i, 1); }
-  else if (i > -1) cart[i].q = Math.min(q, 50); else cart.push({ id, s, q });
+  else if (i > -1) cart[i].q = q; else cart.push({ id, s, q, k: byId[id].sizes[s][2] });
   save();
 }
 const totalOf = id => cart.filter(l => l.id === id).reduce((n, l) => n + l.q, 0);
 const linesOf = id => cart.filter(l => l.id === id);
 const lastSize = {};
-const stepper = (id, s, q, cls) => `<div class="${cls}" role="group" aria-label="Quantity in cart"><button data-dq="${id}:${s}:-1" aria-label="${q === 1 ? 'Remove from cart' : 'Decrease quantity'}">${q === 1 ? '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : '−'}</button><span aria-live="polite">${q}</span><button data-dq="${id}:${s}:1" aria-label="Increase quantity">+</button></div>`;
+const stepper = (id, s, q, cls) => `<div class="${cls}" role="group" aria-label="Quantity in cart"><button data-dq="${id}:${s}:-1" aria-label="${q === 1 ? 'Remove from cart' : 'Decrease quantity'}">${q === 1 ? '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : '−'}</button><span aria-live="polite">${q}</span><button data-dq="${id}:${s}:1" aria-label="Increase quantity"${q >= avail(id, s) ? ' disabled title="No more in stock"' : ''}>+</button></div>`;
 function badges() {
   const ta = $('#tabAcct'); if (ta) ta.textContent = user ? user.name.split(' ')[0].slice(0, 10) : 'Account';
   const n = count();
@@ -63,15 +74,17 @@ function toast(msg, href, label) {
 const stars = r => r ? `★ ${r.toFixed(1)}` : 'New';
 const tagCls = p => p.cat === 'nonveg' ? 'tag nv' : 'tag';
 function card(p) {
-  const s0 = p.sizes[0];
-  return `<div class="card"><button class="heart" data-wish="${p.id}" aria-pressed="${wish.includes(p.id)}" aria-label="${wish.includes(p.id) ? 'Remove from' : 'Save to'} wishlist">${heartSvg(wish.includes(p.id))}</button><a href="#/p/${p.id}"><img src="${p.img}" alt="${esc(p.name)}" loading="lazy">
+  const s0 = p.sizes[0], fi = firstIn(p.id), soldOut = fi < 0, single = p.sizes.length === 1, a0 = avail(p.id, 0);
+  return `<div class="card"><button class="heart" data-wish="${p.id}" aria-pressed="${wish.includes(p.id)}" aria-label="${wish.includes(p.id) ? 'Remove from' : 'Save to'} wishlist">${heartSvg(wish.includes(p.id))}</button><a href="#/p/${p.id}"${soldOut ? ' class="is-out"' : ''}><img src="${p.img}" alt="${esc(p.name)}" loading="lazy">${soldOut ? '<span class="outtag">Sold out</span>' : ''}
   <div class="body"><p class="${tagCls(p)}">${esc(p.tags.slice(0, 2).join(' · '))}</p><p class="name">${esc(p.name)}</p>
   <p class="rate">${p.n ? `${stars(p.r)} · ${p.n} reviews` : 'New'}</p>
   <p class="price">${p.sizes.length > 1 ? '<span>From </span>' : ''}${rs(s0[1])} <span>· ${esc(s0[0])}</span></p></div></a>
   ${(() => { const t = totalOf(p.id), multi = p.sizes.length > 1;
     const ctl = t ? `<div class="cstep" role="group" aria-label="${esc(p.name)} in cart"><button data-cs="${p.id}:-1" aria-label="${t === 1 ? 'Remove from cart' : 'Decrease quantity'}">${t === 1 ? '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : '−'}</button><span aria-live="polite">${t}</span><button data-cs="${p.id}:1" aria-label="Add one more">+</button></div>`
+      : soldOut ? `<button class="btn sm soldout" disabled>Sold out</button>`
       : `<button class="btn dark sm" data-add="${p.id}" aria-label="Add ${esc(p.name)} to cart">${multi ? 'Add' : 'Add ' + esc(s0[0])}</button>`;
-    return ctl + (multi ? `<p class="cust">Customisable${t && linesOf(p.id).length > 1 ? ` · ${linesOf(p.id).length} sizes` : ''}</p>` : ''); })()}</div>`;
+    const note = soldOut ? '' : single && a0 <= lowAt(p.id) ? `<p class="cust lowst">Only ${a0} left</p>` : multi ? `<p class="cust">Customisable${t && linesOf(p.id).length > 1 ? ` · ${linesOf(p.id).length} sizes` : ''}</p>` : '';
+    return ctl + note; })()}</div>`;
 }
 const footer = () => `<footer>
   <div class="field"><p style="font-weight:600;color:#fff">Get offers by email</p>
@@ -136,7 +149,7 @@ let sel = {};
 V.product = id => {
   const p = byId[id]; if (!p) return V.notfound();
   const c = catById[p.cat];
-  if (!sel[id]) { const c0 = p.sizes.findIndex((_, i) => qtyOf(id, i)); sel[id] = { s: c0 > -1 ? c0 : Math.min(1, p.sizes.length - 1) }; }
+  if (!sel[id]) { const c0 = p.sizes.findIndex((_, i) => qtyOf(id, i)), d = Math.min(1, p.sizes.length - 1); sel[id] = { s: c0 > -1 ? c0 : avail(id, d) > 0 ? d : Math.max(0, firstIn(id)) }; }
   const st = sel[id], size = p.sizes[st.s];
   const pillCls = t => /Non-veg|Hot|Spicy/.test(t) ? 'pill r' : /^Veg$/.test(t) ? 'pill g' : 'pill';
   const rel = P.filter(x => x.cat === p.cat && x.id !== id).slice(0, 6);
@@ -149,7 +162,7 @@ V.product = id => {
   ${p.n ? `<a href="#reviews" style="font-size:14px;color:var(--ink);text-decoration:none"><span class="stars">★★★★★</span> <b>${p.r.toFixed(1)}</b> <span class="muted" style="text-decoration:underline">${p.n} reviews</span></a>` : '<p class="small muted">New product</p>'}
   ${p.desc ? `<p style="font-size:15px;line-height:1.55;color:var(--body)">${esc(p.desc)}</p>` : ''}</section>
   <section class="sec" style="gap:10px"><p style="font-size:14px;font-weight:600">${p.sizes.length > 1 ? 'Choose size' : 'Pack'}</p>
-  <div class="sizes">${p.sizes.map((z, i) => `<button class="size" data-size="${id}:${i}" aria-pressed="${i === st.s}"><b>${esc(z[0])}</b><span>${rs(z[1])}${qtyOf(id, i) ? ` · <em class="inc">${qtyOf(id, i)} in cart</em>` : ''}</span></button>`).join('')}</div></section>
+  <div class="sizes">${p.sizes.map((z, i) => `<button class="size${avail(id, i) ? '' : ' none'}" data-size="${id}:${i}" aria-pressed="${i === st.s}"><b>${esc(z[0])}</b><span>${rs(z[1])}${qtyOf(id, i) ? ` · <em class="inc">${qtyOf(id, i)} in cart</em>` : !avail(id, i) ? ' · <em class="out">Sold out</em>' : avail(id, i) <= lowAt(id) ? ` · <em class="inc">Only ${avail(id, i)} left</em>` : ''}</span></button>`).join('')}</div></section>
   <section class="sec"><form class="box" data-form="pin"><label for="pin" style="font-size:14px;font-weight:600">Check delivery</label>
   <div class="two" style="gap:8px"><input id="pin" class="in" inputmode="numeric" maxlength="6" placeholder="6-digit pincode" style="flex:3"><button class="btn dark" style="flex:1;height:46px">Check</button></div>
   <p class="small" id="pinOut" style="color:var(--green);font-weight:500">Free shipping in India · 3–7 business days</p>
@@ -167,7 +180,7 @@ V.product = id => {
   <div style="height:24px"></div>
   ${(() => { const q = qtyOf(id, st.s); return q
     ? `<div class="buybar">${stepper(id, st.s, q, 'bstep')}<a class="btn" href="#/cart">View cart · ${rs(subtotal())}</a></div>`
-    : `<div class="buybar"><div><b>${rs(size[1])}</b><span class="small muted">${esc(size[0])}</span></div><button class="btn" data-buy="${id}">Add to cart</button></div>`; })()}`;
+    : `<div class="buybar"><div><b>${rs(size[1])}</b><span class="small muted">${esc(size[0])}</span></div>${avail(id, st.s) ? `<button class="btn" data-buy="${id}">Add to cart</button>` : `<button class="btn soldout" disabled>Sold out${firstIn(id) > -1 ? ' · try another size' : ''}</button>`}</div>`; })()}`;
 };
 
 V.cart = () => {
@@ -286,7 +299,7 @@ V.page = id => {
 let login = { step: 'phone', phone: '' };
 const ORDER_STEPS = ['Placed', 'Packed', 'Shipped', 'Delivered'];
 // demo: status moves forward every 2 minutes so reviewers can see the tracker change
-const stOf = o => ORDER_STEPS[Math.min(3, Math.floor((Date.now() - o.date) / 120000))];
+const stOf = o => o.adminSet ? o.status : ORDER_STEPS[Math.min(3, Math.floor((Date.now() - o.date) / 120000))];
 V.account = (sub, rest, q) => {
   if (sub === 'login' || (!user && sub !== 'wishlist')) return V.login(q);
   const back = `<p class="crumb"><a href="#/account">‹ My account</a></p>`;
@@ -473,7 +486,11 @@ document.addEventListener('submit', e => {
     } else ad = addrs.find(x => x.id === pick);
     if (!user && el.email && !check(f, [['email', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address']])) return;
     const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0;
-    orders.unshift({ no: 10000 + Math.floor(Math.random() * 90000), date: Date.now(), lines: cart.map(l => ({ ...l })), count: count(), total: sub - disc, disc, pay: el.pay.value, addr: ad, status: 'Placed' });
+    const short = cart.find(l => l.q > avail(l.id, l.s));
+    if (short) { toast(`Sorry, only ${avail(short.id, short.s)} of ${esc(byId[short.id].name)} (${esc(byId[short.id].sizes[short.s][0])}) left. Update your cart.`, '#/cart', 'Go to cart'); return; }
+    const ono = 10000 + Math.floor(Math.random() * 90000);
+    if (window.SF) SF.record(cart.map(l => ({ dir: 'out', type: 'sale', sku: skuOf(l.id, l.s), qty: l.q, ref: 'Order #' + ono, party: ad.name, wh: SF.settings.defaultWh })), { doc: 'ORD-' + ono });
+    orders.unshift({ no: ono, date: Date.now(), lines: cart.map(l => ({ ...l })), count: count(), total: sub - disc, disc, pay: el.pay.value, addr: ad, status: 'Placed' });
     persist(); cart = []; coupon = ''; save(); justOrdered = true; location.hash = '#/done';
   }
   if (k === 'lphone') { if (check(f, [['lphone', v => /^[6-9]\d{9}$/.test(v), 'Enter a valid 10-digit mobile number']])) { login = { step: 'otp', phone: $('#lphone').value.trim() }; rerender(); $('#otp').focus(); } }
@@ -511,11 +528,11 @@ function renderSheet() {
   showSheet(`<div class="sh-head"><img src="${p.img}" alt=""><div style="flex:1;min-width:0"><p class="small muted">${esc(p.tags.join(' · '))}</p><h2 style="font-size:20px">${esc(p.name)}</h2></div>
   <button class="icon" data-sh="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="sh-body"><div class="row"><p style="font-weight:700">Choose a size</p><span class="pill">Required · pick 1</span></div>
-  <div class="opts" role="radiogroup" aria-label="Size">${p.sizes.map((x, i) => `<label class="opt"><input type="radio" name="shs" value="${i}"${i === sh.s ? ' checked data-focus' : ''} data-sh="size"><span class="grow">${esc(x[0])}${qtyOf(p.id, i) ? ` <em class="inc">· ${qtyOf(p.id, i)} in cart</em>` : ''}</span><b>${rs(x[1])}</b></label>`).join('')}</div></div>
+  <div class="opts" role="radiogroup" aria-label="Size">${p.sizes.map((x, i) => `<label class="opt${avail(p.id, i) ? '' : ' none'}"><input type="radio" name="shs" value="${i}"${i === sh.s ? ' checked data-focus' : ''}${avail(p.id, i) ? '' : ' disabled'} data-sh="size"><span class="grow">${esc(x[0])}${qtyOf(p.id, i) ? ` <em class="inc">· ${qtyOf(p.id, i)} in cart</em>` : !avail(p.id, i) ? ' <em class="out">· Sold out</em>' : avail(p.id, i) <= lowAt(p.id) ? ` <em class="inc">· Only ${avail(p.id, i)} left</em>` : ''}</span><b>${rs(x[1])}</b></label>`).join('')}</div></div>
   <div class="sh-foot"><div class="bstep" role="group" aria-label="Quantity"><button data-sh="dec" aria-label="Decrease quantity">−</button><span>${sh.q}</span><button data-sh="inc" aria-label="Increase quantity">+</button></div>
   <button class="btn" data-sh="add" style="flex:1;height:52px">Add item · ${rs(z[1] * sh.q)}</button></div>`);
 }
-function openSheet(id, s) { const p = byId[id]; sh = { id, s: s ?? (lastSize[id] ?? Math.min(1, p.sizes.length - 1)), q: 1 }; renderSheet(); }
+function openSheet(id, s) { const p = byId[id]; let d = s ?? (lastSize[id] ?? Math.min(1, p.sizes.length - 1)); if (!avail(id, d)) d = firstIn(id); if (d < 0) return toast('Sold out'); sh = { id, s: d, q: 1 }; renderSheet(); }
 function openRepeat(id) {
   const p = byId[id], ls = linesOf(id), s = lastSize[id] ?? ls[ls.length - 1].s;
   sh = { id, s, repeat: true };
@@ -527,8 +544,8 @@ function openRepeat(id) {
 function sheetAct(a, el) {
   if (!sh && a !== 'close') return;
   if (a === 'close') return closeSheet();
-  if (a === 'size') { sh.s = +el.value; renderSheet(); return; }
-  if (a === 'inc') { sh.q = Math.min(sh.q + 1, 20); renderSheet(); return; }
+  if (a === 'size') { sh.s = +el.value; sh.q = Math.max(1, Math.min(sh.q, avail(sh.id, sh.s) - qtyOf(sh.id, sh.s))); renderSheet(); return; }
+  if (a === 'inc') { const mx = avail(sh.id, sh.s) - qtyOf(sh.id, sh.s); if (sh.q >= mx) { toast(`Only ${Math.max(0, mx)} more available`); return; } sh.q = Math.min(sh.q + 1, 20); renderSheet(); return; }
   if (a === 'dec') { sh.q = Math.max(sh.q - 1, 1); renderSheet(); return; }
   if (a === 'add') { const { id, s, q } = sh; flyFrom = sheetOpener; closeSheet(); add(id, s, q); rerender(); return; }
   if (a === 'choose') { openSheet(sh.id, sh.s); return; }
@@ -546,4 +563,13 @@ drawer.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu();
 $('#searchBtn').onclick = () => { location.hash = '#/search'; };
 
 badges(); route();
+// stay in sync with the admin panel open in another tab
+addEventListener('storage', e => {
+  if (!e.key || !/^sf_(catalog|ledger|settings|orders)$/.test(e.key) || !window.SF) return;
+  SF.reload(); SF.applyToStorefront();
+  Object.keys(byId).forEach(k => delete byId[k]); P.forEach(p => byId[p.id] = p);
+  if (e.key === 'sf_orders') orders = store.get('orders', []);
+  cart = cart.filter(l => byId[l.id] && byId[l.id].sizes.some(z => z[2] === l.k)).map(l => ({ ...l, s: byId[l.id].sizes.findIndex(z => z[2] === l.k) }));
+  save(); if (!document.activeElement || !document.activeElement.closest('form')) rerender();
+});
 })();
