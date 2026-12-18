@@ -149,7 +149,7 @@ V.cart = () => {
   <h1 style="font-size:24px">Your cart is empty</h1><p class="muted">Start with our bestsellers.</p><a class="btn" href="#/c/veg">Shop pickles</a></div>
   <section class="sec"><h2 class="h2" style="font-size:20px">Bestsellers</h2><div class="grid">${P.filter(p => p.best).map(card).join('')}</div></section>`;
   const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0, left = GIFT_AT - sub;
-  return `<section class="sec"><h1 style="font-size:28px">Your cart <span class="muted" style="font-size:16px;font-family:Inter">(${count()} items)</span></h1>
+  return `<section class="sec"><h1 style="font-size:28px">Your cart <span class="muted" style="font-size:16px;font-family:Inter">(${count()} item${count() === 1 ? '' : 's'})</span></h1>
   <div class="box" style="gap:8px"><p style="font-size:14px;font-weight:600">${left > 0 ? `Add ${rs(left)} more for a free 100g Karam Podi` : '🎁 Free 100g Karam Podi added to your order'}</p>
   <div class="prog"><i style="width:${Math.min(100, sub / GIFT_AT * 100)}%"></i></div></div>
   <div>${cart.map((l, i) => { const p = byId[l.id]; return `<div class="line"><a href="#/p/${p.id}"><img src="${p.img}" alt=""></a><div class="mid">
@@ -186,7 +186,7 @@ V.checkout = () => {
   <label class="radio"><input type="radio" name="pay" value="upi" checked> UPI (GPay, PhonePe, Paytm)</label>
   <label class="radio"><input type="radio" name="pay" value="card"> Card / Net banking (Razorpay)</label>
   <label class="radio"><input type="radio" name="pay" value="intl"> International card (Stripe)</label></div>
-  <div class="box sum"><div class="row"><span>${count()} items</span><span>${rs(sub)}</span></div>${disc ? `<div class="row" style="color:var(--green)"><span>Discount</span><span>−${rs(disc)}</span></div>` : ''}
+  <div class="box sum"><div class="row"><span>${count()} item${count() === 1 ? '' : 's'}</span><span>${rs(sub)}</span></div>${disc ? `<div class="row" style="color:var(--green)"><span>Discount</span><span>−${rs(disc)}</span></div>` : ''}
   <div class="row"><span>Shipping</span><span id="shipLbl">Free</span></div><div class="row total"><span>To pay</span><span>${rs(sub - disc)}</span></div></div>
   <button class="btn block" style="height:54px;font-size:16px">Place order (demo)</button></form>`;
 };
@@ -275,9 +275,10 @@ function route() {
   else if (parts[0] === 'page') html = V.page(parts[1]);
   else html = V.notfound();
   view.innerHTML = html;
+  if (!rerendering) $('#toast').hidden = true;
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   const titles = { p: () => byId[parts[1]] && byId[parts[1]].name, c: () => catById[parts[1]] && catById[parts[1]].name };
-  document.title = ((titles[parts[0]] && titles[parts[0]]()) || 'Sitara Foods') + ' · redesign preview';
+  document.title = ((titles[parts[0]] && titles[parts[0]]()) || 'Homemade Andhra pickles, podis & sweets') + ' · Sitara Foods';
   closeMenu();
   if (!samePage(h)) window.scrollTo(0, 0);
   lastHash = h;
@@ -288,7 +289,8 @@ const samePage = h => h.split('?')[0] === lastHash.split('?')[0] && h.startsWith
 window.addEventListener('hashchange', route);
 
 // re-render without scrolling (state changes)
-function rerender() { const y = window.scrollY; route(); window.scrollTo(0, y); }
+let rerendering = false;
+function rerender() { const y = window.scrollY; rerendering = true; route(); rerendering = false; window.scrollTo(0, y); }
 
 // ---------- events ----------
 document.addEventListener('click', e => {
