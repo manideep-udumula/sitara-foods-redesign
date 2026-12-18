@@ -68,7 +68,7 @@ V.home = () => `
 <section class="band"><p class="eyebrow">Living abroad?</p><h2 style="font-size:26px">We ship home food to 106+ countries.</h2>
 <ul><li>✓ Packed for long journeys</li><li>✓ Delivery in 4–9 business days</li><li>✓ Flying out? Order 7 days before you travel</li></ul>
 <a class="btn light" href="#/page/abroad">How shipping abroad works</a></section>
-<section class="sec"><div class="row"><h2 class="h2">New: millet dosa mixes</h2><a href="#/c/mixes" class="small">See all</a></div></section>
+<section class="sec"><div class="row"><h2 class="h2">Instant mixes, ready in minutes</h2><a href="#/c/mixes" class="small">See all</a></div></section>
 <div class="rail">${P.filter(p => p.cat === 'mixes').map(card).join('')}</div>
 <section class="story"><p class="eyebrow">Our kitchens</p><h2 style="font-size:24px">Made by women in village kitchens</h2>
 <p style="font-size:15px;line-height:1.55;color:var(--body)">Every jar is made in small batches by rural women's teams, with ingredients bought from local farmers at fair prices.</p>
