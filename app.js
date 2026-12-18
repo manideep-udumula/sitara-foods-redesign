@@ -325,7 +325,7 @@ V.account = (sub, rest, q) => {
   const item = (href, label, sub2, icon) => `<a href="${href}" class="mi">${icon}<span style="flex:1"><b>${label}</b>${sub2 ? `<span class="small muted" style="display:block">${sub2}</span>` : ''}</span><span class="muted" aria-hidden="true">›</span></a>`;
   const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
   return `<section class="sec"><div class="profile"><span class="avatar">${esc(initials(user.name))}</span><div style="flex:1;min-width:0"><h1 style="font-size:24px">${esc(user.name)}</h1><p class="small muted">${esc(user.phone)}${user.email ? ' · ' + esc(user.email) : ''}</p></div><a class="btn ghost sm" href="#/account/edit">Edit</a></div>
-  <div class="facts"><div><p>Orders</p><p>${orders.length}</p></div><div><p>Saved</p><p>${rs(orders.reduce((n, o) => n + (o.disc || 0), 0))} with offers</p></div></div>
+  <div class="facts"><div><p>Orders</p><p>${orders.length}</p></div><div><p>Wishlist</p><p>${wish.length} item${wish.length === 1 ? '' : 's'}</p></div></div>
   <div class="menu-list">
   ${item('#/account/orders', 'My orders', orders.length ? `Last: #${orders[0].no} · ${stOf(orders[0])}` : 'Track, reorder', ic('<path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 0 1 6 0"/>'))}
   ${item('#/account/addresses', 'Saved addresses', addrs.length ? `${addrs.length} saved` : 'Add home, work', ic('<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'))}
@@ -490,7 +490,7 @@ document.addEventListener('submit', e => {
 });
 
 function remember() { const k = store.get('known', {}); k[user.phone] = user; store.set('known', k); }
-function finishLogin(next) { remember(); login = { step: 'phone', phone: '' }; toast(`Welcome, ${esc(user.name.split(' ')[0])}!`); location.hash = next === 'checkout' ? '#/checkout' : '#/account'; }
+function finishLogin(next) { remember(); login = { step: 'phone', phone: '' }; toast(`Welcome, ${esc(user.name.split(' ')[0])}!`); const to = next === 'checkout' ? '#/checkout' : '#/account'; if (location.hash === to) route(); else location.hash = to; }
 
 // customisation sheet (Swiggy-style)
 const sheet = $('#sheet');
