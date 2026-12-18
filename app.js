@@ -19,6 +19,7 @@ const unit = l => byId[l.id].sizes[l.s][1];
 const count = () => cart.reduce((a, l) => a + l.q, 0);
 const subtotal = () => cart.reduce((a, l) => a + unit(l) * l.q, 0);
 function add(id, s, q = 1, quiet) {
+  lastSize[id] = s;
   const l = cart.find(x => x.id === id && x.s === s);
   if (l) l.q = Math.min(l.q + q, 50); else cart.push({ id, s, q });
   save();
@@ -32,6 +33,9 @@ function setQty(id, s, q) {
   else if (i > -1) cart[i].q = Math.min(q, 50); else cart.push({ id, s, q });
   save();
 }
+const totalOf = id => cart.filter(l => l.id === id).reduce((n, l) => n + l.q, 0);
+const linesOf = id => cart.filter(l => l.id === id);
+const lastSize = {};
 const stepper = (id, s, q, cls) => `<div class="${cls}" role="group" aria-label="Quantity in cart"><button data-dq="${id}:${s}:-1" aria-label="${q === 1 ? 'Remove from cart' : 'Decrease quantity'}">${q === 1 ? '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : '−'}</button><span aria-live="polite">${q}</span><button data-dq="${id}:${s}:1" aria-label="Increase quantity">+</button></div>`;
 function badges() {
   const n = count();
@@ -53,7 +57,10 @@ function card(p) {
   <div class="body"><p class="${tagCls(p)}">${esc(p.tags.slice(0, 2).join(' · '))}</p><p class="name">${esc(p.name)}</p>
   <p class="rate">${p.n ? `${stars(p.r)} · ${p.n} reviews` : 'New'}</p>
   <p class="price">${p.sizes.length > 1 ? '<span>From </span>' : ''}${rs(s0[1])} <span>· ${esc(s0[0])}</span></p></div></a>
-  ${qtyOf(p.id, 0) ? stepper(p.id, 0, qtyOf(p.id, 0), 'cstep') : `<button class="btn dark sm" data-add="${p.id}" aria-label="Add ${esc(p.name)} ${esc(s0[0])} to cart">Add ${esc(s0[0])}</button>`}</div>`;
+  ${(() => { const t = totalOf(p.id), multi = p.sizes.length > 1;
+    const ctl = t ? `<div class="cstep" role="group" aria-label="${esc(p.name)} in cart"><button data-cs="${p.id}:-1" aria-label="${t === 1 ? 'Remove from cart' : 'Decrease quantity'}">${t === 1 ? '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : '−'}</button><span aria-live="polite">${t}</span><button data-cs="${p.id}:1" aria-label="Add one more">+</button></div>`
+      : `<button class="btn dark sm" data-add="${p.id}" aria-label="Add ${esc(p.name)} to cart">${multi ? 'Add' : 'Add ' + esc(s0[0])}</button>`;
+    return ctl + (multi ? `<p class="cust">Customisable${t && linesOf(p.id).length > 1 ? ` · ${linesOf(p.id).length} sizes` : ''}</p>` : ''); })()}</div>`;
 }
 const footer = () => `<footer>
   <div class="field"><p style="font-weight:600;color:#fff">Get offers by email</p>
@@ -287,7 +294,7 @@ function route() {
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   const titles = { p: () => byId[parts[1]] && byId[parts[1]].name, c: () => catById[parts[1]] && catById[parts[1]].name };
   document.title = ((titles[parts[0]] && titles[parts[0]]()) || 'Homemade Andhra pickles, podis & sweets') + ' · Sitara Foods';
-  closeMenu();
+  closeMenu(); if (!rerendering && sh) closeSheet();
   if (!samePage(h)) window.scrollTo(0, 0);
   lastHash = h;
   if (parts[0] === 'search') { const i = $('#sq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
@@ -302,10 +309,19 @@ function rerender() { const y = window.scrollY; rerendering = true; route(); rer
 
 // ---------- events ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-add],[data-size],[data-dq],[data-buy],[data-cq],[data-rm]');
+  const t = e.target.closest('[data-add],[data-size],[data-dq],[data-cs],[data-buy],[data-cq],[data-rm],[data-sh]');
   if (!t) return;
   const d = t.dataset;
-  if (d.add) { e.preventDefault(); add(d.add, 0); rerender(); }
+  if (d.add) { e.preventDefault(); const p = byId[d.add]; if (p.sizes.length > 1) openSheet(d.add); else { add(d.add, 0); rerender(); } }
+  else if (d.cs) {
+    e.preventDefault(); const [id, n] = d.cs.split(':'), p = byId[id], ls = linesOf(id);
+    if (+n > 0) {
+      if (p.sizes.length === 1) { setQty(id, 0, qtyOf(id, 0) + 1); rerender(); }
+      else openRepeat(id);
+    } else if (ls.length === 1) { setQty(id, ls[0].s, ls[0].q - 1); rerender(); }
+    else toast(`${esc(p.name)} has more than one size in your cart. Remove the one you don't want from the cart.`, '#/cart', 'Go to cart');
+  }
+  else if (d.sh) { sheetAct(d.sh, t); }
   else if (d.size) { const [id, i] = d.size.split(':'); sel[id].s = +i; rerender(); }
   else if (d.dq) { e.preventDefault(); const [id, s, n] = d.dq.split(':'); setQty(id, +s, qtyOf(id, +s) + +n); rerender(); }
   else if (d.buy) { add(d.buy, sel[d.buy].s, 1, true); rerender(); }
@@ -354,12 +370,47 @@ document.addEventListener('submit', e => {
   if (k === 'track') { if (check(f, [['tno', v => /^\d{3,}$/.test(v), 'Enter your order number'], ['tph', phone, 'Enter the mobile number used to order']])) { $('#tout').innerHTML = `<div class="box" style="margin-top:12px"><p style="font-weight:700">Order #${esc($('#tno').value)} · Shipped</p><p class="small muted">Demo: this is how tracking would look. Packed → Shipped → Out for delivery → Delivered.</p><div class="prog"><i style="width:50%"></i></div></div>`; } }
 });
 
+// customisation sheet (Swiggy-style)
+const sheet = $('#sheet');
+let sh = null;
+function showSheet(html) { sheet.innerHTML = html; sheet.hidden = false; $('#scrim').hidden = false; document.body.style.overflow = 'hidden'; const f = sheet.querySelector('[data-focus]') || sheet.querySelector('button'); f && f.focus(); }
+function closeSheet() { sheet.hidden = true; sh = null; if ($('#drawer').hidden) { $('#scrim').hidden = true; document.body.style.overflow = ''; } }
+function renderSheet() {
+  const p = byId[sh.id], z = p.sizes[sh.s];
+  showSheet(`<div class="sh-head"><img src="${p.img}" alt=""><div style="flex:1;min-width:0"><p class="small muted">${esc(p.tags.join(' · '))}</p><h2 style="font-size:20px">${esc(p.name)}</h2></div>
+  <button class="icon" data-sh="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh-body"><div class="row"><p style="font-weight:700">Choose a size</p><span class="pill">Required · pick 1</span></div>
+  <div class="opts" role="radiogroup" aria-label="Size">${p.sizes.map((x, i) => `<label class="opt"><input type="radio" name="shs" value="${i}"${i === sh.s ? ' checked data-focus' : ''} data-sh="size"><span class="grow">${esc(x[0])}${qtyOf(p.id, i) ? ` <em class="inc">· ${qtyOf(p.id, i)} in cart</em>` : ''}</span><b>${rs(x[1])}</b></label>`).join('')}</div></div>
+  <div class="sh-foot"><div class="bstep" role="group" aria-label="Quantity"><button data-sh="dec" aria-label="Decrease quantity">−</button><span>${sh.q}</span><button data-sh="inc" aria-label="Increase quantity">+</button></div>
+  <button class="btn" data-sh="add" style="flex:1;height:52px">Add item · ${rs(z[1] * sh.q)}</button></div>`);
+}
+function openSheet(id, s) { const p = byId[id]; sh = { id, s: s ?? (lastSize[id] ?? Math.min(1, p.sizes.length - 1)), q: 1 }; renderSheet(); }
+function openRepeat(id) {
+  const p = byId[id], ls = linesOf(id), s = lastSize[id] ?? ls[ls.length - 1].s;
+  sh = { id, s, repeat: true };
+  showSheet(`<div class="sh-head"><div style="flex:1"><p class="small muted">${esc(p.name)}</p><h2 style="font-size:20px">Repeat last size?</h2></div>
+  <button class="icon" data-sh="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sh-body"><div class="box" style="flex-direction:row;align-items:center"><img src="${p.img}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover"><div style="flex:1"><p style="font-weight:600">${esc(p.sizes[s][0])}</p><p class="small muted">${rs(p.sizes[s][1])} · ${qtyOf(id, s)} in cart</p></div></div></div>
+  <div class="sh-foot"><button class="btn ghost" data-sh="choose" style="flex:1;height:52px">I'll choose</button><button class="btn" data-sh="repeat" data-focus style="flex:1;height:52px">Repeat</button></div>`);
+}
+function sheetAct(a, el) {
+  if (!sh && a !== 'close') return;
+  if (a === 'close') return closeSheet();
+  if (a === 'size') { sh.s = +el.value; renderSheet(); return; }
+  if (a === 'inc') { sh.q = Math.min(sh.q + 1, 20); renderSheet(); return; }
+  if (a === 'dec') { sh.q = Math.max(sh.q - 1, 1); renderSheet(); return; }
+  if (a === 'add') { const { id, s, q } = sh; closeSheet(); add(id, s, q); rerender(); return; }
+  if (a === 'choose') { openSheet(sh.id, sh.s); return; }
+  if (a === 'repeat') { const { id, s } = sh; closeSheet(); setQty(id, s, qtyOf(id, s) + 1); lastSize[id] = s; rerender(); }
+}
+sheet.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
 // menu
 const drawer = $('#drawer'), scrim = $('#scrim');
 $('#drawerCats').innerHTML = CATS.map(c => `<a href="#/c/${c.id}"><img src="${c.img}" alt="">${esc(c.name)}</a>`).join('');
 function openMenu() { drawer.hidden = scrim.hidden = false; $('#closeMenu').focus(); document.body.style.overflow = 'hidden'; }
 function closeMenu() { drawer.hidden = scrim.hidden = true; document.body.style.overflow = ''; }
-$('#menuBtn').onclick = openMenu; $('#closeMenu').onclick = closeMenu; scrim.onclick = closeMenu;
+$('#menuBtn').onclick = openMenu; $('#closeMenu').onclick = closeMenu; scrim.onclick = () => { closeMenu(); closeSheet(); };
 drawer.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); $('#menuBtn').focus(); } });
 $('#searchBtn').onclick = () => { location.hash = '#/search'; };
 
