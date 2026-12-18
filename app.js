@@ -373,7 +373,7 @@ document.addEventListener('submit', e => {
 // customisation sheet (Swiggy-style)
 const sheet = $('#sheet');
 let sh = null;
-function showSheet(html) { sheet.innerHTML = html; sheet.hidden = false; $('#scrim').hidden = false; document.body.style.overflow = 'hidden'; const f = sheet.querySelector('[data-focus]') || sheet.querySelector('button'); f && f.focus(); }
+function showSheet(html) { $('#toast').hidden = true; sheet.innerHTML = html; sheet.hidden = false; $('#scrim').hidden = false; document.body.style.overflow = 'hidden'; const f = sheet.querySelector('[data-focus]') || sheet.querySelector('button'); f && f.focus(); }
 function closeSheet() { sheet.hidden = true; sh = null; if ($('#drawer').hidden) { $('#scrim').hidden = true; document.body.style.overflow = ''; } }
 function renderSheet() {
   const p = byId[sh.id], z = p.sizes[sh.s];
