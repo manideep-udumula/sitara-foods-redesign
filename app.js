@@ -14,6 +14,13 @@ const store = {
 };
 let cart = store.get('cart', []).filter(l => byId[l.id] && byId[l.id].sizes[l.s]);
 let coupon = store.get('coupon', '');
+let user = store.get('user', null);           // {name, phone, email}
+let addrs = store.get('addrs', []);           // [{id,label,name,phone,line,pincode,city,where,def}]
+let orders = store.get('orders', []);         // newest first
+let wish = store.get('wish', []);             // product ids
+const persist = () => { store.set('user', user); store.set('addrs', addrs); store.set('orders', orders); store.set('wish', wish); };
+const initials = n => (n || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+const heartSvg = on => `<svg viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;${on ? 'fill:var(--red);stroke:var(--red)' : ''}"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>`;
 const save = () => { store.set('cart', cart); store.set('coupon', coupon); badges(); };
 const unit = l => byId[l.id].sizes[l.s][1];
 const count = () => cart.reduce((a, l) => a + l.q, 0);
@@ -38,6 +45,7 @@ const linesOf = id => cart.filter(l => l.id === id);
 const lastSize = {};
 const stepper = (id, s, q, cls) => `<div class="${cls}" role="group" aria-label="Quantity in cart"><button data-dq="${id}:${s}:-1" aria-label="${q === 1 ? 'Remove from cart' : 'Decrease quantity'}">${q === 1 ? '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : '−'}</button><span aria-live="polite">${q}</span><button data-dq="${id}:${s}:1" aria-label="Increase quantity">+</button></div>`;
 function badges() {
+  const ta = $('#tabAcct'); if (ta) ta.textContent = user ? user.name.split(' ')[0].slice(0, 10) : 'Account';
   const n = count();
   ['#cartBadge', '#tabBadge'].forEach(s => { const b = $(s); b.hidden = !n; b.textContent = n; });
 }
@@ -53,7 +61,7 @@ const stars = r => r ? `★ ${r.toFixed(1)}` : 'New';
 const tagCls = p => p.cat === 'nonveg' ? 'tag nv' : 'tag';
 function card(p) {
   const s0 = p.sizes[0];
-  return `<div class="card"><a href="#/p/${p.id}"><img src="${p.img}" alt="${esc(p.name)}" loading="lazy">
+  return `<div class="card"><button class="heart" data-wish="${p.id}" aria-pressed="${wish.includes(p.id)}" aria-label="${wish.includes(p.id) ? 'Remove from' : 'Save to'} wishlist">${heartSvg(wish.includes(p.id))}</button><a href="#/p/${p.id}"><img src="${p.img}" alt="${esc(p.name)}" loading="lazy">
   <div class="body"><p class="${tagCls(p)}">${esc(p.tags.slice(0, 2).join(' · '))}</p><p class="name">${esc(p.name)}</p>
   <p class="rate">${p.n ? `${stars(p.r)} · ${p.n} reviews` : 'New'}</p>
   <p class="price">${p.sizes.length > 1 ? '<span>From </span>' : ''}${rs(s0[1])} <span>· ${esc(s0[0])}</span></p></div></a>
@@ -134,7 +142,7 @@ V.product = id => {
   <div class="pimg"><img src="${p.img.replace('-324x324', '').replace(/-324x\d+/, '')}" alt="${esc(p.name)}" onerror="this.onerror=null;this.src='${p.img}'"></div>
   <section class="sec" style="padding-top:16px;gap:10px">
   <div class="pills">${p.tags.map(t => `<span class="${pillCls(t)}">${esc(t)}</span>`).join('')}</div>
-  <h1 style="font-size:30px">${esc(p.name)}</h1><p class="muted" style="font-size:15px;margin-top:-4px">${esc(p.sub)}</p>
+  <div style="display:flex;align-items:flex-start;gap:8px"><h1 style="font-size:30px;flex:1">${esc(p.name)}</h1><button class="icon" data-wish="${id}" aria-pressed="${wish.includes(id)}" aria-label="${wish.includes(id) ? 'Remove from' : 'Save to'} wishlist" style="border:1.5px solid var(--line);background:#fff">${heartSvg(wish.includes(id))}</button></div><p class="muted" style="font-size:15px;margin-top:-4px">${esc(p.sub)}</p>
   ${p.n ? `<a href="#reviews" style="font-size:14px;color:var(--ink);text-decoration:none"><span class="stars">★★★★★</span> <b>${p.r.toFixed(1)}</b> <span class="muted" style="text-decoration:underline">${p.n} reviews</span></a>` : '<p class="small muted">New product</p>'}
   ${p.desc ? `<p style="font-size:15px;line-height:1.55;color:var(--body)">${esc(p.desc)}</p>` : ''}</section>
   <section class="sec" style="gap:10px"><p style="font-size:14px;font-weight:600">${p.sizes.length > 1 ? 'Choose size' : 'Pack'}</p>
@@ -185,34 +193,41 @@ V.cart = () => {
 V.checkout = () => {
   if (!cart.length) { location.hash = '#/cart'; return ''; }
   const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0;
-  const f = (id, label, attrs = '') => `<div class="field" data-f="${id}"><label for="${id}">${label}</label><input id="${id}" name="${id}" class="in" ${attrs}><p class="err" hidden></p></div>`;
+  const def = addrs.find(x => x.def) || addrs[0];
+  const f = (id, label, attrs = '', val = '') => `<div class="field" data-f="${id}"><label for="${id}">${label}</label><input id="${id}" name="${id}" class="in" value="${esc(val)}" ${attrs}><p class="err" hidden></p></div>`;
   return `<p class="crumb"><a href="#/cart">‹ Back to cart</a></p>
   <form class="sec" data-form="checkout" novalidate><h1 style="font-size:28px">Checkout</h1>
-  <p class="small" style="background:var(--sand);padding:10px 12px;border-radius:10px">Demo checkout: what you type stays on this page and is not sent anywhere.</p>
-  <h2 style="font-size:18px">Deliver to</h2>
+  <p class="small" style="background:var(--sand);padding:10px 12px;border-radius:10px">Demo checkout: what you type stays in this browser and is not sent anywhere.</p>
+  ${user ? `<div class="box" style="flex-direction:row;align-items:center"><span class="avatar sm">${esc(initials(user.name))}</span><div style="flex:1"><p style="font-weight:600">${esc(user.name)}</p><p class="small muted">${esc(user.phone)}${user.email ? ' · ' + esc(user.email) : ''}</p></div><a class="small" href="#/account/edit">Edit</a></div>`
+    : `<a class="box" href="#/account/login?next=checkout" style="flex-direction:row;align-items:center;text-decoration:none;color:inherit"><div style="flex:1"><p style="font-weight:600">Log in for faster checkout</p><p class="small muted">Use saved addresses and see your orders</p></div><span class="btn sm dark">Log in</span></a><p class="small muted" style="text-align:center">or continue as a guest</p>`}
+  <h2 style="font-size:18px">Delivery address</h2>
+  ${addrs.length ? `<div style="display:flex;flex-direction:column;gap:8px" role="radiogroup" aria-label="Saved addresses">${addrs.map(x => `<label class="radio" style="align-items:flex-start"><input type="radio" name="addrPick" value="${x.id}"${x === def ? ' checked' : ''} style="margin-top:2px"><span style="flex:1"><b>${esc(x.label)}</b>${x.def ? ' <span class="pill" style="padding:2px 8px">Default</span>' : ''}<br><span class="small muted">${esc(x.name)} · ${esc(x.phone)}<br>${esc(x.line)}, ${esc(x.city)} ${esc(x.pincode)}${x.where === 'abroad' ? ' (abroad)' : ''}</span></span></label>`).join('')}
+    <label class="radio"><input type="radio" name="addrPick" value="new"> + Deliver to a new address</label></div>` : '<input type="hidden" name="addrPick" value="new">'}
+  <div id="newAddr" ${addrs.length ? 'hidden' : ''} style="display:flex;flex-direction:column;gap:14px">
   <div class="two" role="radiogroup"><label class="radio"><input type="radio" name="where" value="in" checked> India</label><label class="radio"><input type="radio" name="where" value="abroad"> Abroad</label></div>
-  ${f('name', 'Full name', 'autocomplete="name" required')}
-  ${f('phone', 'Mobile number', 'type="tel" inputmode="tel" autocomplete="tel" required placeholder="10-digit mobile"')}
-  ${f('email', 'Email (for order updates)', 'type="email" autocomplete="email"')}
-  ${f('addr', 'House, street, area', 'autocomplete="street-address" required')}
-  <div class="two" style="gap:10px">${f('pincode', 'Pincode', 'inputmode="numeric" maxlength="6" autocomplete="postal-code" required')}${f('city', 'City', 'autocomplete="address-level2" required')}</div>
+  ${f('name', 'Full name', 'autocomplete="name"', user ? user.name : '')}
+  ${f('phone', 'Mobile number', 'type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile"', user ? user.phone : '')}
+  ${f('addr', 'House, street, area', 'autocomplete="street-address"')}
+  <div class="two" style="gap:10px">${f('pincode', 'Pincode', 'inputmode="numeric" maxlength="10" autocomplete="postal-code"')}${f('city', 'City', 'autocomplete="address-level2"')}</div>
+  ${user ? `<label class="radio" style="border:0;background:none;padding:0"><input type="checkbox" name="saveAddr" checked> Save this address to my account</label>` : ''}</div>
+  ${user ? '' : f('email', 'Email (for order updates)', 'type="email" autocomplete="email"')}
   <h2 style="font-size:18px;margin-top:6px">Payment</h2>
   <div style="display:flex;flex-direction:column;gap:8px">
-  <label class="radio"><input type="radio" name="pay" value="upi" checked> UPI (GPay, PhonePe, Paytm)</label>
-  <label class="radio"><input type="radio" name="pay" value="card"> Card / Net banking (Razorpay)</label>
-  <label class="radio"><input type="radio" name="pay" value="intl"> International card (Stripe)</label></div>
+  <label class="radio"><input type="radio" name="pay" value="UPI" checked> UPI (GPay, PhonePe, Paytm)</label>
+  <label class="radio"><input type="radio" name="pay" value="Card / Net banking"> Card / Net banking (Razorpay)</label>
+  <label class="radio"><input type="radio" name="pay" value="International card"> International card (Stripe)</label></div>
   <div class="box sum"><div class="row"><span>${count()} item${count() === 1 ? '' : 's'}</span><span>${rs(sub)}</span></div>${disc ? `<div class="row" style="color:var(--green)"><span>Discount</span><span>−${rs(disc)}</span></div>` : ''}
-  <div class="row"><span>Shipping</span><span id="shipLbl">Free</span></div><div class="row total"><span>To pay</span><span>${rs(sub - disc)}</span></div></div>
+  <div class="row"><span>Shipping</span><span id="shipLbl">${def && def.where === 'abroad' ? 'Calculated by country' : 'Free'}</span></div><div class="row total"><span>To pay</span><span>${rs(sub - disc)}</span></div></div>
   <button class="btn block" style="height:54px;font-size:16px">Place order (demo)</button></form>`;
 };
 
 V.done = () => {
-  const o = store.get('last', null);
+  const o = orders[0];
   return `<div class="empty"><div style="width:64px;height:64px;border-radius:32px;background:#E3F0E4;color:var(--green);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" style="width:32px;height:32px" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
-  <h1 style="font-size:26px">Order placed${o ? ', ' + esc(o.name.split(' ')[0]) : ''}!</h1>
+  <h1 style="font-size:26px">Order placed${o ? ', ' + esc(o.addr.name.split(' ')[0]) : ''}!</h1>
   <p class="muted" style="max-width:300px">This is how the confirmation screen would look. In this preview no order was created and nothing was charged.</p>
-  ${o ? `<div class="box" style="width:100%;text-align:left"><p class="small muted">Order #${o.no}</p><p style="font-weight:600">${o.items} items · ${rs(o.total)}</p><p class="small muted">Arriving in 3–7 business days</p></div>` : ''}
-  <a class="btn" href="#/">Back to home</a><a class="small" href="#/page/track">Track order</a></div>`;
+  ${o ? `<div class="box" style="width:100%;text-align:left"><p class="small muted">Order #${o.no}</p><p style="font-weight:600">${o.count} item${o.count === 1 ? '' : 's'} · ${rs(o.total)}</p><p class="small muted">Arriving in 3–7 business days</p></div>` : ''}
+  ${user ? `<a class="btn" href="#/account/orders">View my orders</a>` : `<a class="btn" href="#/account/login">Create an account to track it</a>`}<a class="small" href="#/">Back to home</a></div>`;
 };
 
 V.search = q => {
@@ -265,6 +280,75 @@ V.page = id => {
   const pg = PAGES[id]; if (!pg) return V.notfound();
   return `<p class="crumb"><a href="#/">Home</a> › ${pg[0]}</p><section class="sec" style="padding-top:8px"><h1 style="font-size:30px">${pg[0]}</h1>${pg[1]}</section>${footer()}`;
 };
+let login = { step: 'phone', phone: '' };
+const ORDER_STEPS = ['Placed', 'Packed', 'Shipped', 'Delivered'];
+// demo: status moves forward every 2 minutes so reviewers can see the tracker change
+const stOf = o => ORDER_STEPS[Math.min(3, Math.floor((Date.now() - o.date) / 120000))];
+V.account = (sub, rest, q) => {
+  if (sub === 'login' || (!user && sub !== 'wishlist')) return V.login(q);
+  const back = `<p class="crumb"><a href="#/account">‹ My account</a></p>`;
+  if (sub === 'edit') return `${back}<form class="sec" data-form="profile" novalidate><h1 style="font-size:28px">Edit profile</h1>
+    <div class="field" data-f="pname"><label for="pname">Full name</label><input id="pname" class="in" value="${esc(user.name)}" autocomplete="name"><p class="err" hidden></p></div>
+    <div class="field"><label for="pphone">Mobile number</label><input id="pphone" class="in" value="${esc(user.phone)}" disabled><p class="small muted">Mobile number is your login and can't be changed here.</p></div>
+    <div class="field" data-f="pemail"><label for="pemail">Email</label><input id="pemail" class="in" type="email" value="${esc(user.email || '')}" autocomplete="email"><p class="err" hidden></p></div>
+    <button class="btn">Save changes</button></form>`;
+  if (sub === 'orders') return `${back}<section class="sec"><h1 style="font-size:28px">My orders</h1>
+    ${orders.length ? orders.map(o => `<div class="box"><div class="row"><p style="font-weight:700">Order #${o.no}</p><span class="pill ${stOf(o) === 'Delivered' ? 'g' : ''}">${stOf(o)}</span></div>
+    <p class="small muted">${new Date(o.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ${o.count} item${o.count === 1 ? '' : 's'} · ${rs(o.total)} · ${esc(o.pay)}</p>
+    <div style="display:flex;gap:6px;overflow-x:auto">${o.lines.map(l => byId[l.id] ? `<img src="${byId[l.id].img}" alt="${esc(byId[l.id].name)}" title="${esc(byId[l.id].name)} (${esc(byId[l.id].sizes[l.s][0])}) × ${l.q}" style="width:48px;height:48px;border-radius:8px;object-fit:cover;flex:none">` : '').join('')}</div>
+    <div class="prog" aria-label="Status ${stOf(o)}"><i style="width:${(ORDER_STEPS.indexOf(stOf(o)) + 1) / ORDER_STEPS.length * 100}%"></i></div>
+    <p class="small muted">${ORDER_STEPS.join(' → ')}</p>
+    <details style="padding:0;border:0"><summary style="font-size:14px">Details</summary><p>${o.lines.map(l => byId[l.id] ? `${esc(byId[l.id].name)} (${esc(byId[l.id].sizes[l.s][0])}) × ${l.q}` : '').join('<br>')}<br><br>Deliver to: ${esc(o.addr.name)}, ${esc(o.addr.line)}, ${esc(o.addr.city)} ${esc(o.addr.pincode)}</p></details>
+    <button class="btn dark sm" data-reorder="${o.no}">Reorder</button></div>`).join('')
+    : `<div class="empty"><p>No orders yet.</p><a class="btn" href="#/c/veg">Start shopping</a></div>`}</section>`;
+  if (sub === 'addresses') {
+    if (rest === 'new' || (rest && addrs.find(x => x.id === rest))) {
+      const x = addrs.find(y => y.id === rest) || { label: 'Home', name: user.name, phone: user.phone, line: '', pincode: '', city: '', where: 'in' };
+      const fld = (id, label, val, attrs = '') => `<div class="field" data-f="${id}"><label for="${id}">${label}</label><input id="${id}" class="in" value="${esc(val)}" ${attrs}><p class="err" hidden></p></div>`;
+      return `<p class="crumb"><a href="#/account/addresses">‹ Saved addresses</a></p><form class="sec" data-form="addr" data-id="${rest}" novalidate><h1 style="font-size:28px">${rest === 'new' ? 'Add address' : 'Edit address'}</h1>
+      <div class="field"><span style="font-size:13px;font-weight:600">Save as</span><div class="pills">${['Home', 'Work', 'Other'].map(l => `<label class="chip${x.label === l ? ' on' : ''}" style="cursor:pointer"><input type="radio" name="alabel" value="${l}"${x.label === l ? ' checked' : ''} hidden data-chip>${l}</label>`).join('')}</div></div>
+      <div class="two" role="radiogroup"><label class="radio"><input type="radio" name="awhere" value="in"${x.where !== 'abroad' ? ' checked' : ''}> India</label><label class="radio"><input type="radio" name="awhere" value="abroad"${x.where === 'abroad' ? ' checked' : ''}> Abroad</label></div>
+      ${fld('aname', 'Full name', x.name, 'autocomplete="name"')}${fld('aphone', 'Mobile number', x.phone, 'type="tel" autocomplete="tel"')}${fld('aline', 'House, street, area', x.line, 'autocomplete="street-address"')}
+      <div class="two" style="gap:10px">${fld('apin', 'Pincode', x.pincode, 'inputmode="numeric" maxlength="10"')}${fld('acity', 'City', x.city)}</div>
+      <label class="radio" style="border:0;background:none;padding:0"><input type="checkbox" name="adef"${x.def || !addrs.length ? ' checked' : ''}> Make this my default address</label>
+      <button class="btn">Save address</button></form>`;
+    }
+    return `${back}<section class="sec"><h1 style="font-size:28px">Saved addresses</h1>
+    ${addrs.map(x => `<div class="box"><div class="row"><p style="font-weight:700">${esc(x.label)}${x.def ? ' <span class="pill g" style="padding:2px 8px">Default</span>' : ''}</p></div>
+    <p class="small" style="line-height:1.5">${esc(x.name)} · ${esc(x.phone)}<br>${esc(x.line)}, ${esc(x.city)} ${esc(x.pincode)}${x.where === 'abroad' ? ' (abroad)' : ''}</p>
+    <div style="display:flex;gap:16px"><a class="small" href="#/account/addresses/${x.id}">Edit</a>${x.def ? '' : `<button class="link" data-adef="${x.id}">Set as default</button>`}<button class="link" data-adel="${x.id}">Delete</button></div></div>`).join('') || '<p class="muted">No saved addresses yet.</p>'}
+    <a class="btn ghost" href="#/account/addresses/new">+ Add new address</a></section>`;
+  }
+  if (sub === 'wishlist') { const list = wish.map(i => byId[i]).filter(Boolean);
+    return `${user ? back : ''}<section class="sec"><h1 style="font-size:28px">Wishlist</h1>${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<div class="empty"><p>Tap the ♡ on any product to save it here.</p><a class="btn" href="#/categories">Browse products</a></div>`}</section>`; }
+  const spent = orders.reduce((n, o) => n + o.total, 0);
+  const item = (href, label, sub2, icon) => `<a href="${href}" class="mi">${icon}<span style="flex:1"><b>${label}</b>${sub2 ? `<span class="small muted" style="display:block">${sub2}</span>` : ''}</span><span class="muted" aria-hidden="true">›</span></a>`;
+  const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  return `<section class="sec"><div class="profile"><span class="avatar">${esc(initials(user.name))}</span><div style="flex:1;min-width:0"><h1 style="font-size:24px">${esc(user.name)}</h1><p class="small muted">${esc(user.phone)}${user.email ? ' · ' + esc(user.email) : ''}</p></div><a class="btn ghost sm" href="#/account/edit">Edit</a></div>
+  <div class="facts"><div><p>Orders</p><p>${orders.length}</p></div><div><p>Saved</p><p>${rs(orders.reduce((n, o) => n + (o.disc || 0), 0))} with offers</p></div></div>
+  <div class="menu-list">
+  ${item('#/account/orders', 'My orders', orders.length ? `Last: #${orders[0].no} · ${stOf(orders[0])}` : 'Track, reorder', ic('<path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 0 1 6 0"/>'))}
+  ${item('#/account/addresses', 'Saved addresses', addrs.length ? `${addrs.length} saved` : 'Add home, work', ic('<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'))}
+  ${item('#/account/wishlist', 'Wishlist', wish.length ? `${wish.length} saved item${wish.length === 1 ? '' : 's'}` : 'Products you love', ic('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'))}
+  ${item('#/page/faq', 'Help & FAQs', '', ic('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"/>'))}
+  ${item('#/page/contact', 'Contact support', 'WhatsApp, phone, email', ic('<path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/>'))}
+  </div><button class="btn ghost" data-logout>Log out</button>
+  <p class="small muted" style="text-align:center">Demo account: saved only in this browser.</p></section>`;
+};
+V.login = q => {
+  const next = q.get('next') || '';
+  const head = `<section class="sec" style="padding-top:28px"><div class="avatar" style="margin:0 auto" aria-hidden="true">${ic2}</div><h1 style="font-size:28px;text-align:center">${login.step === 'name' ? 'Welcome! What\u2019s your name?' : 'Log in or sign up'}</h1>`;
+  if (login.step === 'otp') return `${head}<p class="muted" style="text-align:center">Enter the code sent to +91 ${esc(login.phone)}. <button class="link" data-lchange>Change</button></p>
+    <form data-form="otp" data-next="${esc(next)}" novalidate style="display:flex;flex-direction:column;gap:14px"><div class="field" data-f="otp"><label for="otp">4-digit code</label><input id="otp" class="in" inputmode="numeric" maxlength="4" autocomplete="one-time-code" style="letter-spacing:.5em;font-size:22px;text-align:center"><p class="err" hidden></p></div>
+    <p class="small" style="background:var(--sand);padding:10px 12px;border-radius:10px">Demo: no SMS is sent. Type any 4 digits.</p><button class="btn">Verify</button></form></section>`;
+  if (login.step === 'name') return `${head}<form data-form="lname" data-next="${esc(next)}" novalidate style="display:flex;flex-direction:column;gap:14px"><div class="field" data-f="lname"><label for="lname">Full name</label><input id="lname" class="in" autocomplete="name"><p class="err" hidden></p></div>
+    <div class="field" data-f="lemail"><label for="lemail">Email (optional)</label><input id="lemail" class="in" type="email" autocomplete="email"><p class="err" hidden></p></div><button class="btn">Continue</button></form></section>`;
+  return `${head}<p class="muted" style="text-align:center">Track orders, save addresses and check out faster.</p>
+    <form data-form="lphone" data-next="${esc(next)}" novalidate style="display:flex;flex-direction:column;gap:14px"><div class="field" data-f="lphone"><label for="lphone">Mobile number</label><div style="display:flex;gap:8px"><span class="in" style="width:64px;display:flex;align-items:center;justify-content:center;background:var(--sand)">+91</span><input id="lphone" class="in" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit mobile" style="flex:1"></div><p class="err" hidden></p></div>
+    <button class="btn">Get code</button><p class="small muted" style="text-align:center">Demo: nothing is sent. Your details stay in this browser.</p></form>
+    <a class="small" href="#/account/wishlist" style="text-align:center">Continue without logging in</a></section>`;
+};
+const ic2 = '<svg viewBox="0 0 24 24" style="width:30px;height:30px"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>';
 V.notfound = () => `<div class="empty"><h1 style="font-size:24px">Page not found</h1><a class="btn" href="#/">Go home</a></div>`;
 
 // ---------- router ----------
@@ -288,8 +372,10 @@ function route() {
   else if (parts[0] === 'done') html = V.done();
   else if (parts[0] === 'search') { html = V.search(q); tab = 'search'; }
   else if (parts[0] === 'page') html = V.page(parts[1]);
+  else if (parts[0] === 'account') { html = V.account(parts[1], parts[2], q); tab = 'account'; }
   else html = V.notfound();
   view.innerHTML = html;
+  badges();
   if (!rerendering) $('#toast').hidden = true;
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   const titles = { p: () => byId[parts[1]] && byId[parts[1]].name, c: () => catById[parts[1]] && catById[parts[1]].name };
@@ -309,7 +395,7 @@ function rerender() { const y = window.scrollY; rerendering = true; route(); rer
 
 // ---------- events ----------
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-add],[data-size],[data-dq],[data-cs],[data-buy],[data-cq],[data-rm],[data-sh]');
+  const t = e.target.closest('[data-add],[data-size],[data-dq],[data-cs],[data-buy],[data-cq],[data-rm],[data-sh],[data-wish],[data-logout],[data-reorder],[data-adel],[data-adef],[data-lchange]');
   if (!t) return;
   const d = t.dataset;
   if (d.add) { e.preventDefault(); const p = byId[d.add]; if (p.sizes.length > 1) openSheet(d.add); else { add(d.add, 0); rerender(); } }
@@ -322,6 +408,12 @@ document.addEventListener('click', e => {
     else toast(`${esc(p.name)} has more than one size in your cart. Remove the one you don't want from the cart.`, '#/cart', 'Go to cart');
   }
   else if (d.sh) { sheetAct(d.sh, t); }
+  else if (d.wish) { e.preventDefault(); const on = wish.includes(d.wish); wish = on ? wish.filter(x => x !== d.wish) : [d.wish, ...wish]; persist(); rerender(); toast(on ? 'Removed from wishlist' : 'Saved to wishlist', on ? '' : '#/account/wishlist', 'View'); }
+  else if ('logout' in d) { user = null; persist(); login = { step: 'phone', phone: '' }; toast('Logged out'); location.hash = '#/'; }
+  else if (d.reorder) { const o = orders.find(x => String(x.no) === d.reorder); o.lines.forEach(l => byId[l.id] && setQty(l.id, l.s, qtyOf(l.id, l.s) + l.q)); toast('Items added to your cart', '#/cart', 'View cart'); rerender(); }
+  else if (d.adel) { if (confirm('Delete this address?')) { const wasDef = addrs.find(x => x.id === d.adel).def; addrs = addrs.filter(x => x.id !== d.adel); if (wasDef && addrs[0]) addrs[0].def = true; persist(); rerender(); toast('Address deleted'); } }
+  else if (d.adef) { addrs.forEach(x => x.def = x.id === d.adef); persist(); rerender(); }
+  else if ('lchange' in d) { login.step = 'phone'; rerender(); }
   else if (d.size) { const [id, i] = d.size.split(':'); sel[id].s = +i; rerender(); }
   else if (d.dq) { e.preventDefault(); const [id, s, n] = d.dq.split(':'); setQty(id, +s, qtyOf(id, +s) + +n); rerender(); }
   else if (d.buy) { add(d.buy, sel[d.buy].s, 1, true); rerender(); }
@@ -330,6 +422,8 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (e.target.dataset.sort) { const id = e.target.dataset.sort; const q = new URLSearchParams(location.hash.split('?')[1] || ''); q.set('sort', e.target.value); location.hash = `#/c/${id}?${q}`; }
+  if (e.target.name === 'addrPick') { const nw = e.target.value === 'new'; $('#newAddr').hidden = !nw; const x = addrs.find(y => y.id === e.target.value); const s = $('#shipLbl'); if (s) s.textContent = (nw ? $('[name=where]:checked').value : x.where) === 'abroad' ? 'Calculated by country' : 'Free'; }
+  if (e.target.dataset.chip !== undefined) { e.target.closest('.pills').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.contains(e.target))); }
   if (e.target.name === 'where') { const s = $('#shipLbl'); if (s) s.textContent = e.target.value === 'in' ? 'Free' : 'Calculated by country'; }
 });
 document.addEventListener('input', e => {
@@ -360,15 +454,43 @@ document.addEventListener('submit', e => {
   if (k === 'pin') { const v = $('#pin').value.trim(), o = $('#pinOut'); if (!pin(v)) { o.style.color = '#B3261E'; o.textContent = 'Enter a 6-digit pincode'; } else { o.style.color = 'var(--green)'; o.textContent = `Delivers to ${v} · free shipping · 3–7 business days`; } }
   if (k === 'coupon') { coupon = $('#cp').value.trim().toUpperCase(); save(); rerender(); }
   if (k === 'checkout') {
-    const abroad = f.elements.where.value === 'abroad';
-    if (!check(f, [['name', req, 'Enter your name'], ['phone', phone, 'Enter a valid mobile number'], ['email', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address'], ['addr', req, 'Enter your address'], ['pincode', v => abroad ? v.length > 2 : pin(v), abroad ? 'Enter your postcode' : 'Enter a 6-digit pincode'], ['city', req, 'Enter your city']])) return;
+    const el = f.elements, pick = el.addrPick ? el.addrPick.value : 'new';
+    let ad;
+    if (pick === 'new') {
+      const abroad = el.where.value === 'abroad';
+      if (!check(f, [['name', req, 'Enter your name'], ['phone', phone, 'Enter a valid mobile number'], ['addr', req, 'Enter your address'], ['pincode', v => abroad ? v.length > 2 : pin(v), abroad ? 'Enter your postcode' : 'Enter a 6-digit pincode'], ['city', req, 'Enter your city']].concat(user ? [] : [['email', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address']]))) return;
+      ad = { id: 'a' + Date.now(), label: 'Home', name: el.name.value.trim(), phone: el.phone.value.trim(), line: el.addr.value.trim(), pincode: el.pincode.value.trim(), city: el.city.value.trim(), where: abroad ? 'abroad' : 'in' };
+      if (user && el.saveAddr && el.saveAddr.checked) { ad.def = !addrs.length; addrs.push(ad); }
+    } else ad = addrs.find(x => x.id === pick);
+    if (!user && el.email && !check(f, [['email', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address']])) return;
     const sub = subtotal(), disc = coupon === COUPON ? Math.round(sub * 0.05) : 0;
-    store.set('last', { name: f.elements.name.value.trim(), no: 10000 + Math.floor(Math.random() * 90000), items: count(), total: sub - disc });
-    cart = []; coupon = ''; save(); location.hash = '#/done';
+    orders.unshift({ no: 10000 + Math.floor(Math.random() * 90000), date: Date.now(), lines: cart.map(l => ({ ...l })), count: count(), total: sub - disc, disc, pay: el.pay.value, addr: ad, status: 'Placed' });
+    persist(); cart = []; coupon = ''; save(); location.hash = '#/done';
+  }
+  if (k === 'lphone') { if (check(f, [['lphone', v => /^[6-9]\d{9}$/.test(v), 'Enter a valid 10-digit mobile number']])) { login = { step: 'otp', phone: $('#lphone').value.trim() }; rerender(); $('#otp').focus(); } }
+  if (k === 'otp') { if (check(f, [['otp', v => /^\d{4}$/.test(v), 'Enter the 4-digit code']])) {
+      const known = store.get('known', {})[login.phone];
+      if (known) { user = known; persist(); finishLogin(f.dataset.next); } else { login.step = 'name'; rerender(); $('#lname').focus(); } } }
+  if (k === 'lname') { if (check(f, [['lname', req, 'Enter your name'], ['lemail', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address']])) {
+      user = { name: $('#lname').value.trim(), phone: login.phone, email: $('#lemail').value.trim() }; persist(); finishLogin(f.dataset.next); } }
+  if (k === 'profile') { if (check(f, [['pname', req, 'Enter your name'], ['pemail', v => !v || /^\S+@\S+\.\S+$/.test(v), 'Check the email address']])) {
+      user.name = $('#pname').value.trim(); user.email = $('#pemail').value.trim(); persist(); remember(); toast('Profile updated'); location.hash = '#/account'; } }
+  if (k === 'addr') {
+    const el = f.elements, abroad = el.awhere.value === 'abroad';
+    if (!check(f, [['aname', req, 'Enter the name'], ['aphone', phone, 'Enter a valid mobile number'], ['aline', req, 'Enter the address'], ['apin', v => abroad ? v.length > 2 : pin(v), abroad ? 'Enter the postcode' : 'Enter a 6-digit pincode'], ['acity', req, 'Enter the city']])) return;
+    const id = f.dataset.id === 'new' ? 'a' + Date.now() : f.dataset.id;
+    const x = { id, label: el.alabel.value, name: $('#aname').value.trim(), phone: $('#aphone').value.trim(), line: $('#aline').value.trim(), pincode: $('#apin').value.trim(), city: $('#acity').value.trim(), where: abroad ? 'abroad' : 'in', def: el.adef.checked || !addrs.length };
+    if (x.def) addrs.forEach(y => y.def = false);
+    const i = addrs.findIndex(y => y.id === id); if (i > -1) addrs[i] = x; else addrs.push(x);
+    if (!addrs.some(y => y.def)) addrs[0].def = true;
+    persist(); toast('Address saved'); location.hash = '#/account/addresses';
   }
   if (k === 'bulk') { if (check(f, [['bname', req, 'Enter your name'], ['bphone', req, 'Enter a mobile number or email']])) { f.outerHTML = `<div class="box"><p style="font-weight:700">Thanks! We'd reply within a day.</p><p class="small muted">Demo form: nothing was sent.</p></div>`; } }
   if (k === 'track') { if (check(f, [['tno', v => /^\d{3,}$/.test(v), 'Enter your order number'], ['tph', phone, 'Enter the mobile number used to order']])) { $('#tout').innerHTML = `<div class="box" style="margin-top:12px"><p style="font-weight:700">Order #${esc($('#tno').value)} · Shipped</p><p class="small muted">Demo: this is how tracking would look. Packed → Shipped → Out for delivery → Delivered.</p><div class="prog"><i style="width:50%"></i></div></div>`; } }
 });
+
+function remember() { const k = store.get('known', {}); k[user.phone] = user; store.set('known', k); }
+function finishLogin(next) { remember(); login = { step: 'phone', phone: '' }; toast(`Welcome, ${esc(user.name.split(' ')[0])}!`); location.hash = next === 'checkout' ? '#/checkout' : '#/account'; }
 
 // customisation sheet (Swiggy-style)
 const sheet = $('#sheet');
